@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shelter Finder — Worldwide, India &amp; Tamil Nadu Live Shelter Map</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+      background: #F4F7F6;
+      color: #13201E;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .sf-card {
+      background: #FFFFFF;
+      border: 1px solid #E2EBE7;
+      border-radius: 16px;
+      box-shadow: 0 2px 10px rgba(11, 32, 28, 0.05);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .sf-card-hover:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(11, 32, 28, 0.09);
+      border-color: rgba(15, 118, 110, 0.35);
+    }
+    .sf-btn-primary { background: #0F766E; color: #FFFFFF; transition: background 0.15s ease; }
+    .sf-btn-primary:hover { background: #115E59; }
+    .sf-btn-soft { background: #F0FDFA; color: #0F766E; border: 1px solid #CCFBF1; }
+    .sf-btn-soft:hover { background: #CCFBF1; }
+    .sf-btn-emergency { background: #DC2626; color: #FFFFFF; }
+    .sf-btn-emergency:hover { background: #B91C1C; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .modal-backdrop { background: rgba(15, 29, 27, 0.52); backdrop-filter: blur(3px); }
+    #liveMap { width: 100%; height: 100%; min-height: 460px; z-index: 1; }
+    .leaflet-popup-content-wrapper { border-radius: 14px; font-family: inherit; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Sticky Top Nav -->
+  <header class="sticky top-0 z-30 bg-white/95 border-b border-[#E2EBE7]" style="backdrop-filter: blur(8px);">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <button onclick="navigate('explore')" class="flex items-center gap-2.5 cursor-pointer shrink-0">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:#0F766E;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5L12 3l9 7.5" />
+            <path d="M12 19.5s-4.5-2.8-4.5-6a2.5 2.5 0 0 1 4.5-1.5 2.5 2.5 0 0 1 4.5 1.5c0 3.2-4.5 6-4.5 6z" fill="#CCFBF1" stroke="none"/>
+          </svg>
+        </div>
+        <div class="text-left">
+          <div class="text-base font-extrabold tracking-tight leading-none">Shelter Finder</div>
+          <div class="text-xs font-medium text-[#6A7C77] hidden sm:block mt-0.5">Worldwide • India • Tamil Nadu</div>
+        </div>
+      </button>
+
+      <nav class="hidden md:flex items-center gap-1">
+        <button data-nav="explore" onclick="navigate('explore')" class="nav-link px-3.5 py-2 rounded-lg text-sm font-bold cursor-pointer">Find Nearby</button>
+        <button data-nav="bookings" onclick="navigate('bookings')" class="nav-link px-3.5 py-2 rounded-lg text-sm font-bold cursor-pointer">My Bookings</button>
+        <button data-nav="map" onclick="navigate('map')" class="nav-link px-3.5 py-2 rounded-lg text-sm font-bold cursor-pointer">Live Street Map</button>
+        <button data-nav="emergency" onclick="navigate('emergency')" class="nav-link px-3.5 py-2 rounded-lg text-sm font-bold cursor-pointer">Emergency</button>
+        <button data-nav="admin" onclick="navigate('admin')" class="nav-link px-3.5 py-2 rounded-lg text-sm font-bold cursor-pointer">Add / Admin</button>
+      </nav>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="headerGpsBtn" onclick="requestLiveGps(true)" class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border cursor-pointer"></button>
+        <a href="tel:112" id="headerSosLink" onclick="showToast('Calling Emergency: ' + getActiveEmergency().primary)" class="sf-btn-emergency inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs sm:text-sm font-extrabold">
+          📞 SOS <span id="headerSosNum">112</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="md:hidden flex items-center gap-1 px-4 pb-2 overflow-x-auto no-scrollbar border-t border-[#F0F4F2] pt-2">
+      <button data-nav="explore" onclick="navigate('explore')" class="nav-link shrink-0 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer">Find Nearby</button>
+      <button data-nav="bookings" onclick="navigate('bookings')" class="nav-link shrink-0 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer">Bookings</button>
+      <button data-nav="map" onclick="navigate('map')" class="nav-link shrink-0 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer">Street Map</button>
+      <button data-nav="emergency" onclick="navigate('emergency')" class="nav-link shrink-0 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer">Emergency</button>
+      <button data-nav="admin" onclick="navigate('admin')" class="nav-link shrink-0 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer">Admin</button>
+    </div>
+  </header>
+
+  <main id="appRoot" class="flex-1"></main>
+
+  <footer class="bg-white border-t border-[#E2EBE7] mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-[#6A7C77]">
+      <div>
+        <strong class="text-[#13201E]">Shelter Finder Global</strong> — Live worldwide data powered by OpenStreetMap (streets, towns, districts, parks, gardens, shelters, hospitals, police &amp; worship places) + verified staff listings.
+      </div>
+      <div class="flex flex-wrap items-center gap-4">
+        <a href="tel:112" class="font-bold hover:underline" style="color:#DC2626;">India/Global: 112</a>
+        <a href="tel:1913" class="font-bold hover:underline" style="color:#0F766E;">Chennai Shelter: 1913</a>
+        <a href="tel:108" class="font-bold hover:underline" style="color:#1D4ED8;">Ambulance: 108</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="modalRoot" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4 overflow-y-auto"></div>
+  <div id="toast" class="pointer-events-none opacity-0 transition-opacity duration-200 fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-5 py-3 rounded-full text-sm font-bold text-white shadow-xl" style="background:#13201E;"></div>
+
+  <script>
+    const CUSTOM_STORAGE_KEY = 'shelter_finder_global_admin_v1';
+    const BOOKINGS_STORAGE_KEY = 'shelter_finder_global_bookings_v1';
+
+    // Verified region emergency numbers
+    const REGIONS = {
+      in_tn: {
+        name: 'India & Tamil Nadu',
+        primary: '112',
+        shelterHelp: '1913',
+        contacts: [
+          { title: 'Emergency Response (ERSS)', sub: 'Unified Police, Fire & Medical emergency across India & TN', phone: '112', fg: '#DC2626', bg: '#FEF2F2' },
+          { title: 'Chennai Homeless Shelter Helpline (GCC)', sub: 'Report or request free urban homeless shelter placement', phone: '1913', fg: '#0F766E', bg: '#CCFBF1' },
+          { title: 'Free Ambulance & Trauma Care', sub: '24/7 medical emergency & hospital transport across TN & India', phone: '108', fg: '#1D4ED8', bg: '#DBEAFE' },
+          { title: 'Women Safety Helpline', sub: '24/7 rescue, crisis support & safe shelter referral', phone: '181', fg: '#BE185D', bg: '#FCE7F3' },
+          { title: 'Childline India (Children in Distress)', sub: '24/7 free rescue, care & shelter for children', phone: '1098', fg: '#B45309', bg: '#FEF3C7' },
+          { title: 'Senior Citizen Helpline (Elderline)', sub: 'Toll-free rescue & old-age home info (8 AM – 8 PM)', phone: '14567', fg: '#6D28D9', bg: '#EDE9FE' },
+          { title: 'Mental Health Support (Tele-MANAS)', sub: 'Free 24/7 Tamil Nadu & India mental health counseling', phone: '14416', fg: '#0E7490', bg: '#CFFAFE' },
+          { title: 'Police Control Room', sub: 'Direct police assistance nationwide', phone: '100', fg: '#334155', bg: '#E2E8F0' }
+        ]
+      },
+      us_ca: {
+        name: 'USA & Canada',
+        primary: '911',
+        shelterHelp: '211',
+        contacts: [
+          { title: 'Immediate Emergency', sub: 'Police, Fire & Medical — 24/7', phone: '911', fg: '#DC2626', bg: '#FEF2F2' },
+          { title: 'Shelter & Housing Helpline', sub: 'Free local beds, meals & emergency aid', phone: '211', fg: '#0F766E', bg: '#CCFBF1' },
+          { title: 'Mental Health Crisis Line', sub: 'Call or text 24/7 confidential support', phone: '988', fg: '#6D28D9', bg: '#EDE9FE' },
+          { title: 'Domestic Violence Hotline', sub: 'Safe shelter referrals & planning', phone: '1-800-799-7233', fg: '#BE185D', bg: '#FCE7F3' }
+        ]
+      },
+      uk: {
+        name: 'United Kingdom',
+        primary: '999',
+        shelterHelp: '08088004444',
+        contacts: [
+          { title: 'Emergency Services', sub: 'Police, Fire & Ambulance', phone: '999', fg: '#DC2626', bg: '#FEF2F2' },
+          { title: 'Shelter UK Helpline', sub: 'Free urgent housing advice', phone: '08088004444', fg: '#0F766E', bg: '#CCFBF1' },
+          { title: 'NHS Urgent Medical', sub: 'Non-life-threatening urgent care', phone: '111', fg: '#1D4ED8', bg: '#DBEAFE' },
+          { title: 'Samaritans Crisis Line', sub: '24/7 free emotional support', phone: '116123', fg: '#6D28D9', bg: '#EDE9FE' }
+        ]
+      },
+      global: {
+        name: 'Europe / International',
+        primary: '112',
+        shelterHelp: '112',
+        contacts: [
+          { title: 'International Emergency (112)', sub: 'Works across Europe, India, and most GSM phones worldwide', phone: '112', fg: '#DC2626', bg: '#FEF2F2' },
+          { title: 'Local Civic / Police Help', sub: 'Ask local municipal desk or nearest hospital/police station', phone: '112', fg: '#0F766E', bg: '#CCFBF1' }
+        ]
+      }
+    };
+
+    // Quick-jump places across Tamil Nadu, India & the World
+    const QUICK_PLACES = [
+      { label: 'Chennai (TN)', q: 'Chennai, Tamil Nadu, India', lat: 13.0827, lng: 80.2707, cc: 'IN' },
+      { label: 'Madurai', q: 'Madurai, Tamil Nadu, India', lat: 9.9252, lng: 78.1198, cc: 'IN' },
+      { label: 'Coimbatore', q: 'Coimbatore, Tamil Nadu, India', lat: 11.0168, lng: 76.9558, cc: 'IN' },
+      { label: 'Tiruchirappalli', q: 'Tiruchirappalli, Tamil Nadu, India', lat: 10.7905, lng: 78.7047, cc: 'IN' },
+      { label: 'Salem', q: 'Salem, Tamil Nadu, India', lat: 11.6643, lng: 78.1460, cc: 'IN' },
+      { label: 'Tirunelveli', q: 'Tirunelveli, Tamil Nadu, India', lat: 8.7139, lng: 77.7567, cc: 'IN' },
+      { label: 'Erode', q: 'Erode, Tamil Nadu, India', lat: 11.3410, lng: 77.7172, cc: 'IN' },
+      { label: 'Vellore', q: 'Vellore, Tamil Nadu, India', lat: 12.9165, lng: 79.1325, cc: 'IN' },
+      { label: 'Thoothukudi', q: 'Thoothukudi, Tamil Nadu, India', lat: 8.7642, lng: 78.1348, cc: 'IN' },
+      { label: 'Thanjavur', q: 'Thanjavur, Tamil Nadu, India', lat: 10.7870, lng: 79.1378, cc: 'IN' },
+      { label: 'Kanyakumari', q: 'Kanniyakumari, Tamil Nadu, India', lat: 8.0883, lng: 77.5385, cc: 'IN' },
+      { label: 'Kanchipuram', q: 'Kanchipuram, Tamil Nadu, India', lat: 12.8342, lng: 79.7036, cc: 'IN' },
+      { label: 'Dindigul', q: 'Dindigul, Tamil Nadu, India', lat: 10.3673, lng: 77.9803, cc: 'IN' },
+      { label: 'T. Nagar, Chennai', q: 'T. Nagar, Chennai, Tamil Nadu', lat: 13.0418, lng: 80.2341, cc: 'IN' },
+      { label: 'Bengaluru', q: 'Bengaluru, Karnataka, India', lat: 12.9716, lng: 77.5946, cc: 'IN' },
+      { label: 'Mumbai', q: 'Mumbai, Maharashtra, India', lat: 19.0760, lng: 72.8777, cc: 'IN' },
+      { label: 'New Delhi', q: 'New Delhi, India', lat: 28.6139, lng: 77.2090, cc: 'IN' },
+      { label: 'Hyderabad', q: 'Hyderabad, Telangana, India', lat: 17.3850, lng: 78.4867, cc: 'IN' },
+      { label: 'London, UK', q: 'London, United Kingdom', lat: 51.5072, lng: -0.1276, cc: 'GB' },
+      { label: 'New York, USA', q: 'New York, USA', lat: 40.7128, lng: -74.0060, cc: 'US' },
+      { label: 'Dubai, UAE', q: 'Dubai, UAE', lat: 25.2048, lng: 55.2708, cc: 'AE' },
+      { label: 'Singapore', q: 'Singapore', lat: 1.3521, lng: 103.8198, cc: 'SG' }
+    ];
+
+    const KIND_META = {
+      custom:   { label: 'Staff Verified Shelter', short: 'Shelter (Live Beds)', color: '#0F766E', bg: '#CCFBF1', icon: '🏠' },
+      shelter:  { label: 'Shelter / Community', short: 'Shelter', color: '#0F766E', bg: '#CCFBF1', icon: '🛏' },
+      food:     { label: 'Food / Community Meal', short: 'Food / Meals', color: '#B45309', bg: '#FEF3C7', icon: '🍲' },
+      hospital: { label: 'Hospital / Clinic', short: 'Hospital', color: '#DC2626', bg: '#FEE2E2', icon: '🏥' },
+      police:   { label: 'Police Station', short: 'Police', color: '#1D4ED8', bg: '#DBEAFE', icon: '🚓' },
+      park:     { label: 'Park / Garden', short: 'Park / Garden', color: '#15803D', bg: '#DCFCE7', icon: '🌳' },
+      worship:  { label: 'Temple / Church / Mosque', short: 'Worship Place', color: '#6D28D9', bg: '#EDE9FE', icon: '🙏' }
+    };
+
+    // Starter Tamil Nadu & India official shelter help points (always use verified public helplines!)
+    const DEFAULT_CUSTOM_SHELTERS = [
+      {
+        id: 'tn-chennai-gcc',
+        name: 'Greater Chennai Corporation — Homeless Night Shelter Desk',
+        kind: 'custom',
+        address: 'Ripon Building, EVR Periyar Salai, Chennai, Tamil Nadu 600003',
+        city: 'Chennai, Tamil Nadu',
+        lat: 13.0819, lng: 80.2719,
+        totalBeds: 50, availableBeds: 14,
+        timings: '24/7 Helpline & Night Shelter Placement',
+        phone: '1913',
+        facilities: 'Free shelter bed, drinking water, safety referral, rescue van coordination',
+        rules: 'No ID required for emergency rescue. Call 1913 for nearest open GCC night shelter across all Chennai zones.',
+        updatedAt: new Date().toISOString()
+      },
+      {
+        id: 'tn-madurai-corp',
+        name: 'Madurai Corporation — Urban Shelter Support Point',
+        kind: 'custom',
+        address: 'Arignar Anna Maligai, Thallakulam, Madurai, Tamil Nadu 625002',
+        city: 'Madurai, Tamil Nadu',
+        lat: 9.9391, lng: 78.1217,
+        totalBeds: 35, availableBeds: 11,
+        timings: '24/7 Emergency Support',
+        phone: '112',
+        facilities: 'Night shelter referral, emergency rescue, ambulance link (108)',
+        rules: 'Call 112 for urgent placement or 181 for women / 1098 for children needing immediate shelter.',
+        updatedAt: new Date().toISOString()
+      },
+      {
+        id: 'tn-coimbatore-corp',
+        name: 'Coimbatore Corporation — Night Shelter Assistance Point',
+        kind: 'custom',
+        address: 'Big Bazaar St, Town Hall, Coimbatore, Tamil Nadu 641001',
+        city: 'Coimbatore, Tamil Nadu',
+        lat: 10.9969, lng: 76.9616,
+        totalBeds: 40, availableBeds: 16,
+        timings: '24/7 Emergency Support',
+        phone: '112',
+        facilities: 'Shelter guidance, food support referral, medical link (108)',
+        rules: 'No ID required for urgent night help. Staff can guide callers to the closest open shelter ward.',
+        updatedAt: new Date().toISOString()
+      }
+    ];
+
+    const state = {
+      page: 'explore',
+      region: 'in_tn',
+      center: { lat: 13.0827, lng: 80.2707 }, // Defaults to Chennai, Tamil Nadu!
+      centerLabel: 'Chennai, Tamil Nadu, India',
+      gpsStatus: 'idle', // idle | loading | granted | denied
+      gpsAccuracyM: null,
+      radiusM: 3000,
+      kindFilter: 'all',
+      placeQuery: '',
+      placeSuggestions: [],
+      textFilter: '',
+      isScanning: false,
+      scanError: '',
+      osmPlaces: [],
+      customShelters: loadCustomShelters(),
+      bookings: loadBookings(),
+      adminLoggedIn: false,
+      mapInstance: null,
+      mapMarkersLayer: null
+    };
+
+    function loadBookings() {
+      try {
+        const raw = localStorage.getItem(BOOKINGS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+      return [];
+    }
+
+    function saveBookings() {
+      try { localStorage.setItem(BOOKINGS_STORAGE_KEY, JSON.stringify(state.bookings)); } catch {}
+    }
+
+    function makeRefCode() {
+      return `SF-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
+
+    function loadCustomShelters() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {}
+      return JSON.parse(JSON.stringify(DEFAULT_CUSTOM_SHELTERS));
+    }
+
+    function saveCustomShelters() {
+      try { localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(state.customShelters)); } catch {}
+    }
+
+    function getActiveEmergency() {
+      return REGIONS[state.region] || REGIONS.in_tn;
+    }
+
+    function setRegionByCountryCode(cc) {
+      if (!cc) return;
+      const code = cc.toUpperCase();
+      if (code === 'IN') state.region = 'in_tn';
+      else if (code === 'US' || code === 'CA') state.region = 'us_ca';
+      else if (code === 'GB' || code === 'UK') state.region = 'uk';
+      else state.region = 'global';
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function telHref(phone) {
+      return 'tel:' + String(phone || '').replace(/[^\d+]/g, '');
+    }
+
+    function haversineKm(a, b) {
+      const R = 6371, rad = d => d * Math.PI / 180;
+      const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+      const x = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+    }
+
+    function fmtDist(km) {
+      if (km == null || Number.isNaN(km)) return '—';
+      if (km < 1) return `${Math.max(20, Math.round(km * 1000))} m`;
+      if (km > 99) return `${Math.round(km).toLocaleString()} km`;
+      return `${km.toFixed(1)} km`;
+    }
+
+    function mapsDirUrl(lat, lng) {
+      const origin = state.gpsStatus === 'granted' ? `&origin=${state.center.lat},${state.center.lng}` : '';
+      return `https://www.google.com/maps/dir/?api=1${origin}&destination=${lat},${lng}&travelmode=walking`;
+    }
+
+    function gmapsSearchAroundUrl(term) {
+      return `https://www.google.com/maps/search/${encodeURIComponent(term)}/@${state.center.lat},${state.center.lng},14z`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2800);
+    }
+
+    function copyText(text, label = 'Copied!') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(label), () => showToast(text));
+      } else showToast(text);
+    }
+
+    function shareMyLocation() {
+      const link = `https://www.google.com/maps/search/?api=1&query=${state.center.lat},${state.center.lng}`;
+      const text = `I need shelter help. My location (${state.centerLabel}): ${link}`;
+      if (navigator.share) {
+        navigator.share({ title: 'Shelter Finder — My Location', text, url: link }).catch(() => copyText(text, 'Location link copied!'));
+      } else {
+        copyText(text, 'Location link copied! Share on WhatsApp / SMS.');
+      }
+    }
+
+    function renderHeaderControls() {
+      const btn = document.getElementById('headerGpsBtn');
+      const sosNum = document.getElementById('headerSosNum');
+      const sosLink = document.getElementById('headerSosLink');
+      const em = getActiveEmergency();
+      if (sosNum) sosNum.textContent = em.primary;
+      if (sosLink) sosLink.href = telHref(em.primary);
+      if (!btn) return;
+      if (state.gpsStatus === 'granted') {
+        btn.style.background = '#DCFCE7'; btn.style.borderColor = '#86EFAC'; btn.style.color = '#15803D';
+        btn.innerHTML = `<span class="w-2 h-2 rounded-full" style="background:#15803D;"></span><span class="hidden sm:inline">Live GPS</span>`;
+      } else if (state.gpsStatus === 'loading') {
+        btn.style.background = '#FEF3C7'; btn.style.borderColor = '#FCD34D'; btn.style.color = '#B45309';
+        btn.innerHTML = `<span class="hidden sm:inline">Locating...</span><span class="sm:hidden">...</span>`;
+      } else {
+        btn.style.background = '#F0FDFA'; btn.style.borderColor = '#CCFBF1'; btn.style.color = '#0F766E';
+        btn.innerHTML = `📍 <span class="hidden sm:inline">My Live GPS</span>`;
+      }
+    }
+
+    async function requestLiveGps(triggered = false) {
+      if (!navigator.geolocation) {
+        state.gpsStatus = 'denied';
+        showToast('GPS not supported in this browser.');
+        renderHeaderControls();
+        return;
+      }
+      state.gpsStatus = 'loading';
+      renderHeaderControls();
+      if (triggered) showToast('Getting your live GPS location...');
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          state.center = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          state.gpsAccuracyM = Math.round(pos.coords.accuracy || 0);
+          state.gpsStatus = 'granted';
+          state.centerLabel = `${state.center.lat.toFixed(4)}, ${state.center.lng.toFixed(4)}`;
+          renderHeaderControls();
+
+          // Reverse geocode real street, town, district, state, country
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&lat=${state.center.lat}&lon=${state.center.lng}`, { headers: { Accept: 'application/json' } });
+            if (res.ok) {
+              const data = await res.json();
+              if (data.display_name) state.centerLabel = data.display_name.split(',').slice(0, 4).join(', ');
+              if (data.address && data.address.country_code) setRegionByCountryCode(data.address.country_code);
+            }
+          } catch {}
+
+          render();
+          scanNearbyPlaces();
+          if (triggered) showToast(`Live GPS active (±${state.gpsAccuracyM} m)`);
+        },
+        () => {
+          state.gpsStatus = 'denied';
+          renderHeaderControls();
+          if (triggered) showToast('Location blocked. Search any city, street, town, or park instead!');
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
+      );
+    }
+
+    // Global geocoding via Nominatim — every country, state, district, city, town, street, garden, park
+    async function searchAnyPlace(e) {
+      if (e) e.preventDefault();
+      const q = (document.getElementById('globalPlaceInput')?.value || state.placeQuery || '').trim();
+      state.placeQuery = q;
+      if (q.length < 2) { showToast('Type a city, town, street, park, or district'); return; }
+      showToast(`Searching "${q}" worldwide...`);
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } });
+        if (!res.ok) throw new Error('Search unavailable');
+        const rows = await res.json();
+        if (!rows.length) {
+          state.placeSuggestions = [];
+          showToast('No location found. Try adding city or country name.');
+          render();
+          return;
+        }
+        if (rows.length === 1) {
+          selectGlobalLocation(Number(rows[0].lat), Number(rows[0].lon), rows[0].display_name, rows[0].address?.country_code);
+        } else {
+          state.placeSuggestions = rows;
+          render();
+        }
+      } catch {
+        showToast('Global search offline right now — opening quick cities or Google Maps.');
+      }
+    }
+
+    function selectGlobalLocation(lat, lng, label, cc) {
+      state.center = { lat: Number(lat), lng: Number(lng) };
+      state.centerLabel = String(label || `${lat.toFixed(4)}, ${lng.toFixed(4)}`).split(',').slice(0, 4).join(', ');
+      state.placeSuggestions = [];
+      state.gpsStatus = state.gpsStatus === 'granted' ? 'granted' : 'idle';
+      if (cc) setRegionByCountryCode(cc);
+      render();
+      scanNearbyPlaces();
+      showToast(`Scanning around ${state.centerLabel}`);
+    }
+
+    function jumpQuickPlace(idx) {
+      const p = QUICK_PLACES[idx];
+      if (!p) return;
+      selectGlobalLocation(p.lat, p.lng, p.q, p.cc);
+    }
+
+    // Live OpenStreetMap Overpass query around current center
+    async function scanNearbyPlaces() {
+      const { lat, lng } = state.center;
+      const r = state.radiusM;
+      state.isScanning = true;
+      state.scanError = '';
+      renderResultsOrMapOnly();
+
+      const query = `
+[out:json][timeout:20];
+(
+  nwr["amenity"="shelter"](around:${r},${lat},${lng});
+  nwr["social_facility"="shelter"](around:${r},${lat},${lng});
+  nwr["social_facility"="homeless_shelter"](around:${r},${lat},${lng});
+  nwr["social_facility"="soup_kitchen"](around:${r},${lat},${lng});
+  nwr["social_facility"="food_bank"](around:${r},${lat},${lng});
+  nwr["amenity"="community_centre"](around:${r},${lat},${lng});
+  nwr["amenity"="hospital"](around:${r},${lat},${lng});
+  nwr["amenity"="clinic"](around:${r},${lat},${lng});
+  nwr["amenity"="police"](around:${r},${lat},${lng});
+  nwr["leisure"="park"](around:${r},${lat},${lng});
+  nwr["leisure"="garden"](around:${r},${lat},${lng});
+  nwr["amenity"="place_of_worship"](around:${r},${lat},${lng});
+);
+out center 90;`.trim();
+
+      try {
+        const res = await fetch('https://overpass-api.de/api/interpreter', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: 'data=' + encodeURIComponent(query)
+        });
+        if (!res.ok) throw new Error('OpenStreetMap server busy');
+        const json = await res.json();
+        const items = [];
+        const seen = new Set();
+        for (const el of json.elements || []) {
+          const t = el.tags || {};
+          const pLat = el.lat ?? el.center?.lat;
+          const pLng = el.lon ?? el.center?.lon;
+          if (pLat == null || pLng == null) continue;
+          let kind = null;
+          if (t.social_facility === 'shelter' || t.social_facility === 'homeless_shelter' || t.amenity === 'shelter' || t.amenity === 'community_centre') kind = 'shelter';
+          else if (t.social_facility === 'soup_kitchen' || t.social_facility === 'food_bank') kind = 'food';
+          else if (t.amenity === 'hospital' || t.amenity === 'clinic') kind = 'hospital';
+          else if (t.amenity === 'police') kind = 'police';
+          else if (t.leisure === 'park' || t.leisure === 'garden') kind = 'park';
+          else if (t.amenity === 'place_of_worship') kind = 'worship';
+          if (!kind) continue;
+
+          const name = t.name || t['name:en'] || `${KIND_META[kind].short}`;
+          const key = `${kind}:${name.toLowerCase()}:${pLat.toFixed(3)}:${pLng.toFixed(3)}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+
+          const addr = [t['addr:housenumber'], t['addr:street'], t['addr:suburb'] || t['addr:neighbourhood'], t['addr:city'] || t['addr:district'] || t['addr:town'], t['addr:state']].filter(Boolean).join(', ');
+          const rawPhone = t.phone || t['contact:phone'] || t['phone:mobile'] || '';
+          items.push({
+            id: `osm-${el.type}-${el.id}`,
+            name,
+            kind,
+            address: addr || `${pLat.toFixed(4)}, ${pLng.toFixed(4)}`,
+            lat: pLat, lng: pLng,
+            phone: rawPhone,
+            timings: t.opening_hours || (kind === 'police' || kind === 'hospital' ? 'Usually 24/7 — call to confirm' : 'Check hours / call helpline'),
+            source: 'OpenStreetMap Live'
+          });
+        }
+        state.osmPlaces = items;
+        state.scanError = items.length ? '' : 'No tagged OpenStreetMap places found in this small radius. Try expanding the radius to 5–25 km or search Google Maps below.';
+      } catch {
+        state.scanError = 'Could not reach live OpenStreetMap Overpass server right now. Showing staff-verified shelters, official helplines, and direct Google Maps links.';
+      } finally {
+        state.isScanning = false;
+        renderResultsOrMapOnly();
+      }
+    }
+
+    function getAllNearbyItems() {
+      const custom = state.customShelters.map(s => ({
+        id: s.id,
+        name: s.name,
+        kind: 'custom',
+        address: s.address,
+        lat: Number(s.lat),
+        lng: Number(s.lng),
+        phone: s.phone,
+        timings: s.timings,
+        totalBeds: s.totalBeds,
+        availableBeds: s.availableBeds,
+        facilities: s.facilities,
+        rules: s.rules,
+        source: 'Staff Verified',
+        distanceKm: haversineKm(state.center, { lat: Number(s.lat), lng: Number(s.lng) })
+      }));
+      const osm = state.osmPlaces.map(p => ({
+        ...p,
+        distanceKm: haversineKm(state.center, { lat: p.lat, lng: p.lng })
+      }));
+
+      const q = state.textFilter.trim().toLowerCase();
+      return [...custom, ...osm]
+        .filter(item => {
+          if (state.kindFilter !== 'all') {
+            if (state.kindFilter === 'shelter') {
+              if (item.kind !== 'shelter' && item.kind !== 'custom') return false;
+            } else if (item.kind !== state.kindFilter) return false;
+          }
+          if (!q) return true;
+          return [item.name, item.address, item.kind, item.phone].join(' ').toLowerCase().includes(q);
+        })
+        .sort((a, b) => a.distanceKm - b.distanceKm);
+    }
+
+    function navigate(page) {
+      state.page = page;
+      closeModal();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function closeModal() {
+      const m = document.getElementById('modalRoot');
+      m.classList.add('hidden');
+      m.innerHTML = '';
+    }
+
+    function openPlaceModal(id) {
+      const item = getAllNearbyItems().find(x => x.id === id);
+      if (!item) return;
+      const km = KIND_META[item.kind] || KIND_META.shelter;
+      const em = getActiveEmergency();
+      const displayPhone = item.phone || em.shelterHelp;
+      const isFallbackHelp = !item.phone;
+      const modal = document.getElementById('modalRoot');
+      modal.innerHTML = `
+        <div class="bg-white rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl border border-[#E2EBE7]" onclick="event.stopPropagation()">
+          <div class="sticky top-0 bg-white border-b border-[#EBF0EE] px-6 py-4 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full" style="background:${km.bg};color:${km.color};">${km.icon} ${km.label}</span>
+            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-[#EEF3F1] font-bold cursor-pointer">✕</button>
+          </div>
+          <div class="p-6 space-y-4">
+            <div>
+              <h2 class="text-xl font-extrabold">${esc(item.name)}</h2>
+              <p class="text-sm text-[#485A56] mt-1">${esc(item.address)}</p>
+              <p class="text-xs font-semibold text-[#6A7C77] mt-1">📍 ${fmtDist(item.distanceKm)} from selected area • ${esc(item.source)}</p>
+            </div>
+            ${item.kind === 'custom' ? `
+              <div class="rounded-2xl p-4 border" style="background:#DCFCE7;border-color:#86EFAC;color:#14532D;">
+                <div class="text-xs font-bold uppercase">Live Bed Availability</div>
+                <div class="text-2xl font-extrabold">${item.availableBeds} / ${item.totalBeds} beds free</div>
+              </div>` : ''}
+            <div class="rounded-2xl p-4 bg-[#F4F7F6] border border-[#E2EBE7] space-y-2 text-sm">
+              <div><strong>Hours:</strong> ${esc(item.timings)}</div>
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div><strong>${isFallbackHelp ? 'Local Helpline:' : 'Direct Phone:'}</strong> <a href="${telHref(displayPhone)}" class="font-extrabold underline" style="color:#0F766E;">${esc(displayPhone)}</a></div>
+                <button onclick="copyText('${esc(displayPhone)}','Number copied!')" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white border border-[#DCE5E1] cursor-pointer">Copy</button>
+              </div>
+              ${item.facilities ? `<div><strong>Facilities:</strong> ${esc(item.facilities)}</div>` : ''}
+              ${item.rules ? `<div><strong>Rules:</strong> ${esc(item.rules)}</div>` : ''}
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${item.kind === 'custom' ? `<button onclick="openBookingModal('${item.id}')" class="w-full py-3 rounded-xl text-sm font-extrabold text-white cursor-pointer" style="background:${item.availableBeds > 0 ? '#15803D' : '#6A7C77'};" ${item.availableBeds > 0 ? '' : 'disabled'}>${item.availableBeds > 0 ? '🛏 Book a Free Bed Now' : 'Currently Full — Call Helpline'}</button>` : ''}
+              <a href="${telHref(displayPhone)}" onclick="showToast('Calling ${esc(displayPhone)}')" class="sf-btn-soft flex-1 py-3 rounded-xl text-sm font-bold text-center">📞 Call ${esc(displayPhone)}</a>
+              <a href="${mapsDirUrl(item.lat, item.lng)}" target="_blank" rel="noopener" class="sf-btn-primary flex-1 py-3 rounded-xl text-sm font-bold text-center">🧭 Open GPS Directions</a>
+            </div>
+          </div>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+      modal.onclick = closeModal;
+    }
+
+    function renderPlaceCard(item) {
+      const km = KIND_META[item.kind] || KIND_META.shelter;
+      const em = getActiveEmergency();
+      const phoneToCall = item.phone || em.shelterHelp;
+      const isDirectPhone = Boolean(item.phone);
+      return `
+        <article class="sf-card sf-card-hover p-5 flex flex-col justify-between gap-3 cursor-pointer" onclick="openPlaceModal('${item.id}')">
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full" style="background:${km.bg};color:${km.color};">${km.icon} ${km.short}</span>
+              <span class="text-xs font-extrabold" style="color:#0F766E;">📍 ${fmtDist(item.distanceKm)}</span>
+            </div>
+            <h3 class="text-base font-extrabold leading-snug">${esc(item.name)}</h3>
+            <p class="text-xs text-[#485A56] line-clamp-2">${esc(item.address)}</p>
+            ${item.kind === 'custom' ? `<div class="inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-full" style="background:#DCFCE7;color:#15803D;">● ${item.availableBeds} / ${item.totalBeds} beds free</div>` : ''}
+            <div class="text-xs text-[#6A7C77]">🕒 ${esc(item.timings)}</div>
+            <div class="text-xs font-bold" style="color:${isDirectPhone ? '#0F766E' : '#6A7C77'};">
+              📞 ${isDirectPhone ? esc(item.phone) : `Helpline: ${esc(phoneToCall)}`}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 pt-2 border-t border-[#F0F4F2]" onclick="event.stopPropagation()">
+            ${item.kind === 'custom' && item.availableBeds > 0 ? `<button onclick="openBookingModal('${item.id}')" class="flex-1 py-2 rounded-xl text-xs font-extrabold text-white cursor-pointer" style="background:#15803D;">Book Bed</button>` : ''}
+            <a href="${telHref(phoneToCall)}" onclick="showToast('Dialing ${esc(phoneToCall)}')" class="sf-btn-soft flex-1 py-2 rounded-xl text-xs font-bold text-center">Call</a>
+            <a href="${mapsDirUrl(item.lat, item.lng)}" target="_blank" rel="noopener" class="sf-btn-primary flex-1 py-2 rounded-xl text-xs font-bold text-center">Directions</a>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderExploreResults() {
+      const items = getAllNearbyItems();
+      const em = getActiveEmergency();
+      return `
+        ${state.isScanning ? `<div class="sf-card p-6 text-center text-sm font-bold text-[#0F766E]">Scanning every mapped shelter, meal point, hospital, police station, park, garden &amp; worship place within ${(state.radiusM / 1000)} km...</div>` : ''}
+        ${state.scanError ? `<div class="rounded-2xl p-4 border text-xs font-semibold" style="background:#FEF3C7;border-color:#FCD34D;color:#92400E;">${esc(state.scanError)}</div>` : ''}
+
+        <!-- Direct Google Maps fallback bar for ANY street/garden/park -->
+        <div class="sf-card p-4 flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-bold text-[#485A56]">Open live Google Maps around <span class="text-[#0F766E]">${esc(state.centerLabel.split(',')[0])}</span>:</div>
+          <div class="flex flex-wrap gap-1.5">
+            <a href="${gmapsSearchAroundUrl('homeless night shelter near me')}" target="_blank" rel="noopener" class="sf-btn-soft px-3 py-1.5 rounded-full text-xs font-bold">🛏 Shelters</a>
+            <a href="${gmapsSearchAroundUrl('NGO ashram free food shelter')}" target="_blank" rel="noopener" class="sf-btn-soft px-3 py-1.5 rounded-full text-xs font-bold">🍲 Free Food / NGO</a>
+            <a href="${gmapsSearchAroundUrl('government hospital near me')}" target="_blank" rel="noopener" class="sf-btn-soft px-3 py-1.5 rounded-full text-xs font-bold">🏥 Hospitals</a>
+            <a href="${gmapsSearchAroundUrl('police station near me')}" target="_blank" rel="noopener" class="sf-btn-soft px-3 py-1.5 rounded-full text-xs font-bold">🚓 Police</a>
+            <a href="${gmapsSearchAroundUrl('public park garden near me')}" target="_blank" rel="noopener" class="sf-btn-soft px-3 py-1.5 rounded-full text-xs font-bold">🌳 Parks &amp; Gardens</a>
+            <a href="tel:${em.shelterHelp}" class="px-3 py-1.5 rounded-full text-xs font-extrabold text-white" style="background:#DC2626;">📞 Call ${em.shelterHelp}</a>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-extrabold">${items.length} places found within ${(state.radiusM/1000)} km &amp; staff directory</h2>
+          <span class="text-xs text-[#6A7C77]">Sorted nearest first</span>
+        </div>
+
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${items.map(renderPlaceCard).join('')}
+        </div>
+      `;
+    }
+
+    function renderExplorePage() {
+      const filters = [
+        ['all', 'All Nearby'],
+        ['shelter', '🛏 Shelters'],
+        ['food', '🍲 Food / Meals'],
+        ['hospital', '🏥 Hospitals'],
+        ['police', '🚓 Police'],
+        ['park', '🌳 Parks & Gardens'],
+        ['worship', '🙏 Temples / Worship']
+      ];
+      return `
+        <section style="background: linear-gradient(135deg, #0F766E 0%, #115E59 100%);" class="text-white">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-9 space-y-5">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+              <div class="space-y-2 max-w-3xl">
+                <div class="inline-flex items-center gap-2 text-xs font-bold px-3 py-1 rounded-full bg-white/15 border border-white/25">
+                  🌍 Worldwide • India • Tamil Nadu • Districts • Towns • Streets • Parks &amp; Gardens
+                </div>
+                <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+                  Find shelters &amp; help anywhere around you.
+                </h1>
+                <p class="text-sm" style="color:#CCFBF1;">
+                  Search any country, state, district, city, town, street, garden, or park — or use your live GPS to find real mapped shelters, free food, hospitals, police stations &amp; direct phone numbers.
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2 shrink-0">
+                <button onclick="requestLiveGps(true)" class="bg-white px-4 py-2.5 rounded-xl text-sm font-extrabold cursor-pointer" style="color:#0F766E;">📍 Use My Live GPS</button>
+                <button onclick="shareMyLocation()" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-white/15 border border-white/30 cursor-pointer">Share Location</button>
+              </div>
+            </div>
+
+            <!-- Global Search Form -->
+            <form onsubmit="searchAnyPlace(event)" class="bg-white rounded-2xl p-2 flex flex-col sm:flex-row gap-2 shadow-xl text-[#13201E]">
+              <input id="globalPlaceInput" value="${esc(state.placeQuery)}" oninput="state.placeQuery=this.value" placeholder="Search any place: e.g. T Nagar Chennai, Madurai, Coimbatore, Park, Street, London..." class="flex-1 px-4 py-2.5 text-sm bg-transparent outline-none" />
+              <select onchange="state.radiusM=Number(this.value);scanNearbyPlaces();" class="px-3 py-2.5 rounded-xl bg-[#F4F7F6] border border-[#DCE5E1] text-xs font-bold">
+                <option value="1000" ${state.radiusM===1000?'selected':''}>Within 1 km</option>
+                <option value="3000" ${state.radiusM===3000?'selected':''}>Within 3 km</option>
+                <option value="5000" ${state.radiusM===5000?'selected':''}>Within 5 km</option>
+                <option value="10000" ${state.radiusM===10000?'selected':''}>Within 10 km</option>
+                <option value="25000" ${state.radiusM===25000?'selected':''}>Within 25 km</option>
+              </select>
+              <button type="submit" class="sf-btn-primary px-6 py-2.5 rounded-xl text-sm font-extrabold cursor-pointer shrink-0">Search Area</button>
+            </form>
+
+            ${state.placeSuggestions.length ? `
+              <div class="bg-white rounded-2xl p-3 text-[#13201E] space-y-1 shadow-lg">
+                <div class="text-xs font-bold text-[#6A7C77] px-2">Pick an exact location:</div>
+                ${state.placeSuggestions.map(p => `
+                  <button onclick='selectGlobalLocation(${Number(p.lat)}, ${Number(p.lon)}, ${JSON.stringify(p.display_name).replace(/'/g,"&#39;")}, "${esc(p.address?.country_code || '')}")' class="w-full text-left px-3 py-2 rounded-xl hover:bg-[#F0FDFA] text-xs font-semibold cursor-pointer">📍 ${esc(p.display_name)}</button>
+                `).join('')}
+              </div>` : ''}
+
+            <!-- Quick Tamil Nadu / India / World Jumps -->
+            <div class="space-y-1.5">
+              <div class="text-xs font-semibold" style="color:#CCFBF1;">Quick jump — Tamil Nadu, India &amp; Global:</div>
+              <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                ${QUICK_PLACES.map((p, i) => `<button onclick="jumpQuickPlace(${i})" class="shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-white/15 border border-white/25 hover:bg-white/25 cursor-pointer">${esc(p.label)}</button>`).join('')}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+          <div class="sf-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="w-2 h-2 rounded-full" style="background:#15803D;"></span>
+              <strong>Active Search Area:</strong>
+              <span>${esc(state.centerLabel)}</span>
+              <span class="font-mono text-[#6A7C77]">(${state.center.lat.toFixed(4)}, ${state.center.lng.toFixed(4)})</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <input value="${esc(state.textFilter)}" oninput="state.textFilter=this.value;renderResultsOrMapOnly();" placeholder="Filter results..." class="px-3 py-1.5 rounded-lg border border-[#DCE5E1] bg-[#F8FBFA] text-xs outline-none" />
+              <button onclick="scanNearbyPlaces()" class="sf-btn-soft px-3 py-1.5 rounded-lg font-bold cursor-pointer">↻ Rescan</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            ${filters.map(([id, label]) => `<button onclick="state.kindFilter='${id}';render();" class="px-3.5 py-2 rounded-full text-xs font-bold border cursor-pointer" style="${state.kindFilter===id?'background:#0F766E;color:#FFF;border-color:#0F766E;':'background:#FFF;color:#485A56;border-color:#DCE5E1;'}">${label}</button>`).join('')}
+          </div>
+
+          <div id="exploreResultsWrap" class="space-y-4">
+            ${renderExploreResults()}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderMapPage() {
+      return `
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold">Live Worldwide Street Map</h1>
+              <p class="text-xs text-[#485A56]">Real OpenStreetMap street tiles covering every country, state, district, town, street, garden &amp; park around ${esc(state.centerLabel)}.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="requestLiveGps(true)" class="sf-btn-soft px-4 py-2 rounded-full text-xs font-bold cursor-pointer">📍 My Live GPS</button>
+              <button onclick="scanNearbyPlaces()" class="sf-btn-primary px-4 py-2 rounded-full text-xs font-bold cursor-pointer">↻ Scan Visible Area</button>
+            </div>
+          </div>
+
+          <div class="grid lg:grid-cols-12 gap-4" style="min-height: 540px;">
+            <div class="lg:col-span-4 space-y-2 max-h-[540px] overflow-y-auto pr-1" id="mapSidebar">
+              ${renderMapSidebar()}
+            </div>
+            <div class="lg:col-span-8 rounded-3xl overflow-hidden border border-[#DCE5E1] shadow-md bg-[#E6EFEA]" style="height: 540px;">
+              <div id="liveMap"></div>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderMapSidebar() {
+      const items = getAllNearbyItems();
+      if (!items.length) return `<div class="sf-card p-5 text-xs text-[#485A56]">No mapped items here yet. Click "Scan Visible Area" or search another place on the Find Nearby tab.</div>`;
+      return items.map(item => {
+        const km = KIND_META[item.kind] || KIND_META.shelter;
+        const phone = item.phone || getActiveEmergency().shelterHelp;
+        return `
+          <div class="sf-card p-3.5 space-y-1.5 cursor-pointer hover:border-[#0F766E]" onclick="focusMapPin(${item.lat}, ${item.lng}, '${item.id}')">
+            <div class="flex justify-between gap-2">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full" style="background:${km.bg};color:${km.color};">${km.icon} ${km.short}</span>
+              <span class="text-xs font-extrabold" style="color:#0F766E;">${fmtDist(item.distanceKm)}</span>
+            </div>
+            <div class="text-sm font-extrabold">${esc(item.name)}</div>
+            <div class="text-xs text-[#6A7C77] truncate">${esc(item.address)}</div>
+            <div class="flex gap-2 pt-1" onclick="event.stopPropagation()">
+              <a href="${telHref(phone)}" class="sf-btn-soft px-3 py-1 rounded-lg text-xs font-bold">Call ${esc(phone)}</a>
+              <a href="${mapsDirUrl(item.lat, item.lng)}" target="_blank" rel="noopener" class="sf-btn-primary px-3 py-1 rounded-lg text-xs font-bold">Directions</a>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function initOrUpdateLeafletMap() {
+      const mapEl = document.getElementById('liveMap');
+      if (!mapEl || typeof L === 'undefined') {
+        if (mapEl) mapEl.innerHTML = `<div class="p-8 text-center text-sm">Interactive street map requires internet access to load OpenStreetMap tiles. Use <a class="underline font-bold" target="_blank" href="${gmapsSearchAroundUrl('homeless shelter')}">Google Maps</a> directly.</div>`;
+        return;
+      }
+
+      if (state.mapInstance) {
+        state.mapInstance.remove();
+        state.mapInstance = null;
+      }
+
+      const map = L.map('liveMap').setView([state.center.lat, state.center.lng], 14);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      const layer = L.layerGroup().addTo(map);
+      // Center marker
+      L.circle([state.center.lat, state.center.lng], {
+        radius: Math.min(state.radiusM, 10000),
+        color: '#0F766E',
+        fillColor: '#0F766E',
+        fillOpacity: 0.06,
+        weight: 1.5
+      }).addTo(layer);
+
+      L.circleMarker([state.center.lat, state.center.lng], {
+        radius: 8, color: '#FFFFFF', weight: 3, fillColor: '#2563EB', fillOpacity: 1
+      }).addTo(layer).bindPopup(`<strong>Search / GPS Center</strong><br>${esc(state.centerLabel)}`);
+
+      const em = getActiveEmergency();
+      for (const item of getAllNearbyItems()) {
+        const km = KIND_META[item.kind] || KIND_META.shelter;
+        const phone = item.phone || em.shelterHelp;
+        L.circleMarker([item.lat, item.lng], {
+          radius: item.kind === 'custom' ? 10 : 7,
+          color: '#FFFFFF',
+          weight: 2,
+          fillColor: km.color,
+          fillOpacity: 0.95
+        }).addTo(layer).bindPopup(`
+          <div style="min-width:190px;">
+            <div style="font-size:11px;font-weight:700;color:${km.color};">${km.icon} ${km.label} • ${fmtDist(item.distanceKm)}</div>
+            <div style="font-size:14px;font-weight:800;margin:2px 0;">${esc(item.name)}</div>
+            <div style="font-size:12px;color:#485A56;margin-bottom:6px;">${esc(item.address)}</div>
+            <div style="display:flex;gap:6px;">
+              <a href="${telHref(phone)}" style="background:#F0FDFA;color:#0F766E;padding:5px 10px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;">📞 Call</a>
+              <a href="${mapsDirUrl(item.lat, item.lng)}" target="_blank" rel="noopener" style="background:#0F766E;color:#FFF;padding:5px 10px;border-radius:8px;font-size:12px;font-weight:700;text-decoration:none;">Directions</a>
+            </div>
+          </div>
+        `);
+      }
+
+      state.mapInstance = map;
+      state.mapMarkersLayer = layer;
+    }
+
+    function focusMapPin(lat, lng, id) {
+      if (state.mapInstance) {
+        state.mapInstance.setView([lat, lng], 16, { animate: true });
+      }
+      openPlaceModal(id);
+    }
+
+    function renderEmergencyPage() {
+      const em = getActiveEmergency();
+      return `
+        <section class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h1 class="text-2xl font-extrabold">24/7 Emergency &amp; Homeless Helplines</h1>
+            <select onchange="state.region=this.value;render();" class="px-4 py-2 rounded-xl border border-[#DCE5E1] bg-white text-sm font-bold">
+              ${Object.entries(REGIONS).map(([k, v]) => `<option value="${k}" ${state.region===k?'selected':''}>${v.name}</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="rounded-3xl p-8 text-white shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-6" style="background: linear-gradient(135deg, #DC2626 0%, #991B1B 100%);">
+            <div class="space-y-2 max-w-2xl">
+              <div class="text-xs font-extrabold uppercase tracking-wider">${em.name}</div>
+              <h2 class="text-3xl font-extrabold">Need urgent rescue or shelter?</h2>
+              <p class="text-sm" style="color:#FEE2E2;">Tap to call immediately from your phone or send your live GPS map link via SMS/WhatsApp.</p>
+            </div>
+            <div class="flex flex-wrap gap-3">
+              <a href="${telHref(em.primary)}" onclick="showToast('Calling ${em.primary}')" class="bg-white px-7 py-3.5 rounded-full text-base font-extrabold shadow-lg" style="color:#DC2626;">📞 Call ${em.primary} Now</a>
+              <button onclick="shareMyLocation()" class="px-6 py-3.5 rounded-full text-sm font-bold bg-white/15 border border-white/30 cursor-pointer">📍 Share My Location</button>
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${em.contacts.map(c => `
+              <div class="sf-card sf-card-hover p-5 flex flex-col justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="text-base font-extrabold">${c.title}</div>
+                  <div class="text-xs text-[#485A56]">${c.sub}</div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#F0F4F2]">
+                  <a href="${telHref(c.phone)}" onclick="showToast('Calling ${c.phone}')" class="text-lg font-extrabold hover:underline" style="color:${c.fg};">📞 ${c.phone}</a>
+                  <button onclick="copyText('${c.phone}','Copied ${c.phone}')" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#EEF3F1] cursor-pointer">Copy</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderAdminPage() {
+      return `
+        <section class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold">Add a Local Shelter / Staff Admin</h1>
+              <p class="text-sm text-[#485A56]">NGOs, volunteers, and district teams anywhere in the world can list shelters with live beds, exact street/park GPS, and phone numbers.</p>
+            </div>
+            <button onclick="openAddShelterModal()" class="sf-btn-primary px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer">+ Add Shelter Anywhere</button>
+          </div>
+
+          <div class="sf-card divide-y divide-[#EBF0EE]">
+            ${state.customShelters.map(s => `
+              <div class="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="space-y-1">
+                  <div class="text-base font-extrabold">${esc(s.name)}</div>
+                  <div class="text-xs text-[#485A56]">${esc(s.address)} • <a href="${telHref(s.phone)}" class="underline font-bold" style="color:#0F766E;">${esc(s.phone)}</a></div>
+                  <div class="text-xs font-bold" style="color:#15803D;">${s.availableBeds} / ${s.totalBeds} beds free</div>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button onclick="adjustCustomBeds('${s.id}', -1)" class="w-9 h-9 rounded-lg border border-[#DCE5E1] font-bold cursor-pointer">−</button>
+                  <span class="w-8 text-center font-extrabold">${s.availableBeds}</span>
+                  <button onclick="adjustCustomBeds('${s.id}', 1)" class="w-9 h-9 rounded-lg text-white font-bold cursor-pointer" style="background:#0F766E;">+</button>
+                  <button onclick="deleteCustomShelter('${s.id}')" class="px-3 py-2 rounded-lg text-xs font-bold cursor-pointer" style="background:#FEE2E2;color:#B91C1C;">Delete</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="space-y-3 pt-2">
+            <h2 class="text-xl font-extrabold">Guest Bed Bookings (${state.bookings.length})</h2>
+            ${state.bookings.length ? `
+              <div class="sf-card divide-y divide-[#EBF0EE]">
+                ${state.bookings.map(b => `
+                  <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-0.5">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-xs font-extrabold" style="color:#0F766E;">${esc(b.referenceCode)}</span>
+                        <span class="text-sm font-extrabold">${esc(b.guestName)}</span>
+                        <span class="text-xs font-bold px-2 py-0.5 rounded-full" style="background:${b.status==='confirmed'?'#DCFCE7':b.status==='checked_in'?'#DBEAFE':'#FEE2E2'};color:${b.status==='confirmed'?'#15803D':b.status==='checked_in'?'#1D4ED8':'#B91C1C'};">${b.status==='checked_in'?'Checked In':b.status==='cancelled'?'Cancelled':'Confirmed'}</span>
+                      </div>
+                      <div class="text-xs text-[#485A56]">Age: <strong>${esc(b.age)}</strong> • Gender: <strong>${esc(b.gender)}</strong> • Native: <strong>${esc(b.nativePlace)}</strong>${b.phone ? ` • 📞 ${esc(b.phone)}` : ''}</div>
+                      <div class="text-xs text-[#6A7C77]">${esc(b.shelterName)}</div>
+                    </div>
+                    <div class="flex gap-2 shrink-0">
+                      ${b.status==='confirmed' ? `<button onclick="markBookingCheckedIn('${b.id}')" class="sf-btn-soft px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">Check In</button><button onclick="cancelBookingById('${b.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" style="background:#FEE2E2;color:#B91C1C;">Cancel</button>` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>` : `<div class="sf-card p-6 text-sm text-[#6A7C77]">No bookings submitted yet. Guests can book any available bed from the Find Nearby tab.</div>`}
+          </div>
+        </section>
+      `;
+    }
+
+    function openBookingModal(shelterId) {
+      const s = state.customShelters.find(x => x.id === shelterId);
+      if (!s) return;
+      if (s.availableBeds <= 0) { showToast('Sorry, this shelter is currently full.'); return; }
+      const m = document.getElementById('modalRoot');
+      m.innerHTML = `
+        <form onsubmit="submitBookingForm(event, '${s.id}')" class="bg-white rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl" onclick="event.stopPropagation()">
+          <div class="flex justify-between items-center border-b border-[#EBF0EE] pb-3">
+            <div>
+              <h3 class="text-lg font-extrabold">Book a Free Bed</h3>
+              <p class="text-xs font-bold" style="color:#15803D;">${esc(s.name)} • ${s.availableBeds} / ${s.totalBeds} beds available</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-[#EEF3F1] font-bold cursor-pointer">✕</button>
+          </div>
+          <div class="space-y-3">
+            <div>
+              <label class="text-xs font-bold text-[#485A56]">Full Name *</label>
+              <input name="guestName" required placeholder="Enter full name" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs font-bold text-[#485A56]">Age *</label>
+                <input name="age" type="number" min="1" max="120" required placeholder="e.g. 28" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-[#485A56]">Gender *</label>
+                <select name="gender" required class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm bg-white">
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Transgender / Other">Transgender / Other</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#485A56]">Native Place / Hometown *</label>
+              <input name="nativePlace" required placeholder="e.g. Madurai, Tamil Nadu" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+            </div>
+            <div>
+              <label class="text-xs font-bold text-[#485A56]">Phone Number (Optional)</label>
+              <input name="phone" type="tel" placeholder="Optional contact number" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+            </div>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl text-sm font-extrabold text-white cursor-pointer" style="background:#15803D;">Confirm Bed Booking</button>
+        </form>
+      `;
+      m.classList.remove('hidden');
+      m.onclick = closeModal;
+    }
+
+    function submitBookingForm(e, shelterId) {
+      e.preventDefault();
+      const s = state.customShelters.find(x => x.id === shelterId);
+      if (!s || s.availableBeds <= 0) { showToast('No beds currently available.'); closeModal(); return; }
+      const fd = new FormData(e.target);
+      const guestName = String(fd.get('guestName') || '').trim();
+      const age = Math.max(1, Math.min(120, Number(fd.get('age')) || 0));
+      const gender = String(fd.get('gender') || 'Male');
+      const nativePlace = String(fd.get('nativePlace') || '').trim();
+      const phone = String(fd.get('phone') || '').trim();
+      if (!guestName || !nativePlace || !age) { showToast('Please fill Name, Age, Native & Gender.'); return; }
+
+      s.availableBeds = Math.max(0, s.availableBeds - 1);
+      saveCustomShelters();
+
+      const booking = {
+        id: 'bk-' + Date.now(),
+        referenceCode: makeRefCode(),
+        shelterId: s.id,
+        shelterName: s.name,
+        shelterAddress: s.address,
+        shelterPhone: s.phone,
+        lat: s.lat, lng: s.lng,
+        guestName, age, gender, nativePlace, phone,
+        status: 'confirmed',
+        bedsAfterBooking: s.availableBeds,
+        totalBedsAtBooking: s.totalBeds,
+        createdAt: new Date().toISOString()
+      };
+      state.bookings.unshift(booking);
+      saveBookings();
+      render();
+      showBookingResultModal(booking);
+      showToast(`Bed booked! Ref: ${booking.referenceCode}`);
+    }
+
+    function showBookingResultModal(b) {
+      const m = document.getElementById('modalRoot');
+      const passText = `Shelter Booking Confirmed | Ref: ${b.referenceCode} | Guest: ${b.guestName} (${b.age}, ${b.gender}) | Native: ${b.nativePlace} | Shelter: ${b.shelterName} | Phone: ${b.shelterPhone} | Beds left: ${b.bedsAfterBooking}/${b.totalBedsAtBooking}`;
+      m.innerHTML = `
+        <div class="bg-white rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl text-center" onclick="event.stopPropagation()">
+          <div class="w-16 h-16 rounded-full mx-auto flex items-center justify-center text-white text-3xl font-extrabold" style="background:#15803D;">✓</div>
+          <div>
+            <h3 class="text-2xl font-extrabold">Booking Confirmed!</h3>
+            <div class="text-sm font-extrabold mt-1" style="color:#0F766E;">Reference ID: ${esc(b.referenceCode)}</div>
+          </div>
+          <div class="rounded-2xl p-4 border" style="background:#DCFCE7;border-color:#86EFAC;color:#14532D;">
+            <div class="text-xs font-bold uppercase">Live Available Result</div>
+            <div class="text-2xl font-extrabold">${b.bedsAfterBooking} / ${b.totalBedsAtBooking} beds still free</div>
+          </div>
+          <div class="rounded-2xl p-4 bg-[#F4F7F6] border border-[#E2EBE7] text-left text-sm space-y-1.5">
+            <div class="flex justify-between gap-2"><span class="text-[#6A7C77]">Name</span><strong>${esc(b.guestName)}</strong></div>
+            <div class="flex justify-between gap-2"><span class="text-[#6A7C77]">Age</span><strong>${esc(b.age)} years</strong></div>
+            <div class="flex justify-between gap-2"><span class="text-[#6A7C77]">Gender</span><strong>${esc(b.gender)}</strong></div>
+            <div class="flex justify-between gap-2"><span class="text-[#6A7C77]">Native Place</span><strong>${esc(b.nativePlace)}</strong></div>
+            ${b.phone ? `<div class="flex justify-between gap-2"><span class="text-[#6A7C77]">Phone</span><strong>${esc(b.phone)}</strong></div>` : ''}
+            <div class="flex justify-between gap-2 pt-1 border-t border-[#DCE5E1]"><span class="text-[#6A7C77]">Shelter</span><strong class="text-right">${esc(b.shelterName)}</strong></div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a href="${telHref(b.shelterPhone)}" class="sf-btn-soft flex-1 py-2.5 rounded-xl text-sm font-bold text-center">📞 Call ${esc(b.shelterPhone)}</a>
+            <a href="${mapsDirUrl(b.lat, b.lng)}" target="_blank" rel="noopener" class="sf-btn-primary flex-1 py-2.5 rounded-xl text-sm font-bold text-center">Directions</a>
+          </div>
+          <div class="flex gap-2">
+            <button onclick='copyText(${JSON.stringify(passText).replace(/'/g,"&#39;")}, "Booking pass copied!")' class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-[#EEF3F1] cursor-pointer">Copy Booking Pass</button>
+            <button onclick="closeModal();navigate('bookings');" class="flex-1 py-2.5 rounded-xl text-xs font-extrabold cursor-pointer" style="color:#0F766E;background:#F0FDFA;border:1px solid #CCFBF1;">View My Bookings →</button>
+          </div>
+        </div>
+      `;
+      m.classList.remove('hidden');
+      m.onclick = closeModal;
+    }
+
+    function cancelBookingById(id) {
+      const b = state.bookings.find(x => x.id === id);
+      if (!b || b.status === 'cancelled') return;
+      b.status = 'cancelled';
+      const s = state.customShelters.find(x => x.id === b.shelterId);
+      if (s) s.availableBeds = Math.min(s.totalBeds, s.availableBeds + 1);
+      saveBookings();
+      saveCustomShelters();
+      render();
+      showToast(`Cancelled ${b.referenceCode}. Bed restored.`);
+    }
+
+    function markBookingCheckedIn(id) {
+      const b = state.bookings.find(x => x.id === id);
+      if (!b) return;
+      b.status = 'checked_in';
+      saveBookings();
+      render();
+      showToast(`${b.guestName} marked Checked In`);
+    }
+
+    function renderBookingsPage() {
+      return `
+        <section class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold">My Bed Bookings</h1>
+              <p class="text-sm text-[#485A56]">All confirmed bookings with live bed availability directly in the app.</p>
+            </div>
+            <button onclick="navigate('explore')" class="sf-btn-primary px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer">+ Book Another Bed</button>
+          </div>
+          ${state.bookings.length ? `
+            <div class="grid sm:grid-cols-2 gap-4">
+              ${state.bookings.map(b => {
+                const live = state.customShelters.find(s => s.id === b.shelterId);
+                return `
+                  <div class="sf-card p-5 space-y-3">
+                    <div class="flex justify-between items-center">
+                      <span class="text-xs font-extrabold" style="color:#0F766E;">${esc(b.referenceCode)}</span>
+                      <span class="text-xs font-bold px-2.5 py-0.5 rounded-full" style="background:${b.status==='confirmed'?'#DCFCE7':b.status==='checked_in'?'#DBEAFE':'#FEE2E2'};color:${b.status==='confirmed'?'#15803D':b.status==='checked_in'?'#1D4ED8':'#B91C1C'};">${b.status==='checked_in'?'Checked In':b.status==='cancelled'?'Cancelled':'Confirmed'}</span>
+                    </div>
+                    <div>
+                      <h3 class="text-base font-extrabold">${esc(b.shelterName)}</h3>
+                      <p class="text-xs text-[#6A7C77]">${esc(b.shelterAddress)}</p>
+                    </div>
+                    <div class="rounded-xl p-3 bg-[#F4F7F6] text-xs space-y-1">
+                      <div><strong>Name:</strong> ${esc(b.guestName)} &nbsp;•&nbsp; <strong>Age:</strong> ${esc(b.age)}</div>
+                      <div><strong>Gender:</strong> ${esc(b.gender)} &nbsp;•&nbsp; <strong>Native:</strong> ${esc(b.nativePlace)}</div>
+                      ${b.phone ? `<div><strong>Phone:</strong> ${esc(b.phone)}</div>` : ''}
+                    </div>
+                    ${live ? `<div class="text-xs font-bold" style="color:#15803D;">Live availability now: ${live.availableBeds} / ${live.totalBeds} beds free</div>` : ''}
+                    <div class="flex gap-2 flex-wrap">
+                      <a href="${telHref(b.shelterPhone)}" class="sf-btn-soft flex-1 py-2 rounded-xl text-xs font-bold text-center">Call</a>
+                      <a href="${mapsDirUrl(b.lat, b.lng)}" target="_blank" rel="noopener" class="sf-btn-primary flex-1 py-2 rounded-xl text-xs font-bold text-center">Directions</a>
+                      ${b.status==='confirmed' ? `<button onclick="cancelBookingById('${b.id}')" class="px-3 py-2 rounded-xl text-xs font-bold cursor-pointer" style="background:#FEE2E2;color:#B91C1C;">Cancel</button>` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>` : `
+            <div class="sf-card p-10 text-center space-y-3">
+              <div class="text-lg font-extrabold">No bed bookings yet</div>
+              <p class="text-sm text-[#485A56]">Tap <strong>Book Bed</strong> on any available shelter to reserve a bed with your name, age, native place, and gender.</p>
+              <button onclick="navigate('explore')" class="sf-btn-primary px-6 py-2.5 rounded-full text-sm font-bold cursor-pointer">Find Available Shelters</button>
+            </div>`}
+        </section>
+      `;
+    }
+
+    function openAddShelterModal() {
+      const m = document.getElementById('modalRoot');
+      m.innerHTML = `
+        <form onsubmit="submitCustomShelter(event)" class="bg-white rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-3 shadow-2xl" onclick="event.stopPropagation()">
+          <div class="flex justify-between items-center"><h3 class="text-lg font-extrabold">Add Local Shelter</h3><button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-[#EEF3F1] font-bold cursor-pointer">✕</button></div>
+          <input name="name" required placeholder="Shelter / NGO Name *" class="w-full px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+          <input name="address" required placeholder="Street, Town, District, State, Country *" class="w-full px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+          <input name="phone" type="tel" required placeholder="Real Phone Number (e.g. +91 98400...) *" class="w-full px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+          <div class="grid grid-cols-2 gap-2">
+            <input name="totalBeds" type="number" min="1" value="30" required placeholder="Total Beds" class="w-full px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+            <input name="availableBeds" type="number" min="0" value="10" required placeholder="Free Beds" class="w-full px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input name="lat" type="number" step="any" value="${state.center.lat.toFixed(6)}" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+            <input name="lng" type="number" step="any" value="${state.center.lng.toFixed(6)}" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+          </div>
+          <input name="timings" value="Open 24/7" placeholder="Timings" class="w-full px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+          <input name="facilities" placeholder="Facilities (e.g. Meals, Showers, Medical)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+          <input name="rules" placeholder="Rules (e.g. No ID required)" class="w-full px-3.5 py-2.5 rounded-xl border border-[#DCE5E1] text-sm" />
+          <button type="submit" class="sf-btn-primary w-full py-3 rounded-xl text-sm font-extrabold cursor-pointer">Save &amp; Publish to Map</button>
+        </form>
+      `;
+      m.classList.remove('hidden');
+      m.onclick = closeModal;
+    }
+
+    function submitCustomShelter(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const totalBeds = Math.max(1, Number(fd.get('totalBeds')) || 20);
+      const availableBeds = Math.max(0, Math.min(totalBeds, Number(fd.get('availableBeds')) || 0));
+      state.customShelters.unshift({
+        id: 'custom-' + Date.now(),
+        name: String(fd.get('name')).trim(),
+        kind: 'custom',
+        address: String(fd.get('address')).trim(),
+        phone: String(fd.get('phone')).trim(),
+        lat: Number(fd.get('lat')) || state.center.lat,
+        lng: Number(fd.get('lng')) || state.center.lng,
+        totalBeds, availableBeds,
+        timings: String(fd.get('timings') || 'Open 24/7').trim(),
+        facilities: String(fd.get('facilities') || 'Ask staff for available facilities').trim(),
+        rules: String(fd.get('rules') || 'No ID required for emergency help.').trim(),
+        updatedAt: new Date().toISOString()
+      });
+      saveCustomShelters();
+      closeModal();
+      render();
+      showToast('Shelter added to live directory & map!');
+    }
+
+    function adjustCustomBeds(id, delta) {
+      const s = state.customShelters.find(x => x.id === id);
+      if (!s) return;
+      s.availableBeds = Math.max(0, Math.min(s.totalBeds, s.availableBeds + delta));
+      saveCustomShelters();
+      render();
+    }
+
+    function deleteCustomShelter(id) {
+      state.customShelters = state.customShelters.filter(x => x.id !== id);
+      saveCustomShelters();
+      render();
+      showToast('Shelter removed');
+    }
+
+    function renderResultsOrMapOnly() {
+      const wrap = document.getElementById('exploreResultsWrap');
+      if (wrap) wrap.innerHTML = renderExploreResults();
+      const side = document.getElementById('mapSidebar');
+      if (side) side.innerHTML = renderMapSidebar();
+      if (state.page === 'map') initOrUpdateLeafletMap();
+    }
+
+    function render() {
+      const root = document.getElementById('appRoot');
+      if (state.page === 'explore') root.innerHTML = renderExplorePage();
+      else if (state.page === 'bookings') root.innerHTML = renderBookingsPage();
+      else if (state.page === 'map') {
+        root.innerHTML = renderMapPage();
+        setTimeout(initOrUpdateLeafletMap, 20);
+      } else if (state.page === 'emergency') root.innerHTML = renderEmergencyPage();
+      else if (state.page === 'admin') root.innerHTML = renderAdminPage();
+
+      document.querySelectorAll('.nav-link').forEach(btn => {
+        const active = btn.dataset.nav === state.page;
+        btn.style.background = active ? (btn.dataset.nav === 'emergency' ? '#FEF2F2' : '#F0FDFA') : 'transparent';
+        btn.style.color = active ? (btn.dataset.nav === 'emergency' ? '#DC2626' : '#0F766E') : '#485A56';
+      });
+      renderHeaderControls();
+    }
+
+    render();
+    scanNearbyPlaces();
+  </script>
+</body>
+</html>

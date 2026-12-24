@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Shelter Finder",
+    "slug": "shelter-finder",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "shelterfinder",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F766E"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.shelterfinder.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Shelter Finder uses your location to show nearby shelters with available beds and calculate accurate walking or driving directions."
+      }
+    },
+    "android": {
+      "package": "com.shelterfinder.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0F766E"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/icon.png"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Shelter Finder uses your location to show nearby shelters with free beds and provide GPS directions."
+        }
+      ]
+    ]
+  }
+}
