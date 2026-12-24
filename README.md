@@ -1,25 +1,43 @@
 # Shelter Finder 🏠
 
-A compassionate, easy-to-use **React Native (Expo)** + **Firebase** mobile app that helps people experiencing homelessness quickly locate nearby shelters with available beds, view essential details, launch GPS navigation, and reach emergency help in one tap. Includes a staff **Admin Dashboard** for live bed updates and shelter management.
+A full-stack, offline-first mobile application built to help people experiencing homelessness locate nearby shelters with free beds, view timings, rules, facilities, and contact numbers, launch GPS navigation, reach emergency help (`112` / `1913` / `108`), and **book beds instantly** (with **Name, Age, Native Place, and Gender**).
 
 ---
 
-## Features
+## Tech Stack
 
-- **Nearby Shelters List** — High-contrast, large-tap-target cards displaying live free bed counts, capacity bars, distance from GPS location, timings, facilities, and last-updated timestamp.
-- **Smart Search & Filters** — Search by shelter name, street, neighborhood, or service (e.g. `meals`, `medical`, `women`). Filter by `Beds Open`, `24/7`, `Families`, `Women`, `Men`, `Youth`, `Meals`, and `Medical`. Sort by `Nearest` or `Most Beds`.
-- **Interactive GPS Map** — Color-coded shelter markers (`Green` = Beds Open, `Amber` = Low Beds, `Red` = Full), `Beds Open Only` toggle, recenter button, and bottom preview card (gracefully degrades to a Google Maps launcher list on web).
-- **One-Tap GPS Navigation & Calling** — Opens native Apple Maps / Google Maps walking directions and the phone dialer, plus a Share button to send shelter details via SMS or WhatsApp.
-- **Emergency Help (SOS)** — Prominent floating SOS button and dedicated Emergency tab with:
-  - One-tap call to `911` (customizable via `.env`)
-  - Free 24/7 helplines (`211`, `988`, Domestic Violence, Youth Safeline, Poison Control)
-  - Automatic **Nearest Open Shelter Now** card with direct GPS navigation
-  - **Share My GPS Location** button
-- **Admin Dashboard (Firebase Auth + Firestore)**
-  - Real-time **`−` / `+`**, **`+5 Beds`**, **`Mark Full`**, and **`All Open`** bed availability steppers
-  - Add, edit, hide/show, and delete shelters (name, category, address, lat/lng with **"Use My Current GPS"**, timings, facilities multi-select, rules list builder, and contact numbers)
-  - One-tap **Seed Data** button to populate a fresh Firestore database with 7 sample shelters
-- **Works Out of the Box (Demo Mode)** — If `.env` isn't filled in yet, the app automatically runs in local Demo Mode using `AsyncStorage` so you can explore every screen and test Admin edits right away.
+| Layer | Technology |
+| --- | --- |
+| **Frontend** | React Native + Expo (SDK 58) + TypeScript |
+| **Backend** | Python + FastAPI |
+| **Database** | Supabase PostgreSQL (with atomic RPC functions & RLS) |
+| **Authentication** | Supabase Auth (Email/Password JWT verified by FastAPI) |
+| **API** | REST (`/api/v1/shelters`, `/api/v1/bookings`) |
+| **Offline** | SQLite (`expo-sqlite`) local cache + mutation sync queue |
+| **Git** | GitHub (+ GitHub Actions CI in `.github/workflows/ci.yml`) |
+| **Build** | Expo EAS (`eas.json`: `development`, `preview`, `production`) |
+
+---
+
+## Architecture Overview
+
+```
+React Native + Expo + TypeScript
+  ├── Offline SQLite Cache (expo-sqlite) & Sync Queue
+  ├── Supabase Auth (Email/Password JWT session)
+  └── REST Client (src/services/apiClient.ts)
+          │
+          ▼  HTTPS REST + Bearer JWT
+Python + FastAPI Backend (backend/app/)
+  ├── /api/v1/shelters  (Public read, Staff CRUD + bed steppers)
+  └── /api/v1/bookings  (Atomic bed booking & cancellation)
+          │
+          ▼
+Supabase PostgreSQL (supabase/schema.sql)
+  ├── Tables: shelters, bookings
+  ├── Atomic RPCs: book_shelter_bed(), cancel_shelter_booking()
+  └── Row Level Security (RLS)
+```
 
 ---
 
@@ -27,84 +45,119 @@ A compassionate, easy-to-use **React Native (Expo)** + **Firebase** mobile app t
 
 ```
 ├── App.tsx                         # Root providers & navigation
-├── app.json                        # Expo configuration & location permissions
-├── firestore.rules                 # Cloud Firestore security rules
-├── .env.example                    # Environment variables template
-├── assets/icon.png                 # App icon
+├── app.json                        # Expo app config & permissions
+├── eas.json                        # Expo EAS Build profiles
+├── package.json                    # Frontend dependencies
+├── .env.example                    # Frontend env template
+├── .github/workflows/ci.yml        # GitHub Actions CI (TS + FastAPI)
+├── supabase/
+│   ├── schema.sql                  # PostgreSQL schema, atomic RPCs & RLS
+│   └── seed.sql                    # Sample Tamil Nadu & India shelters
+├── backend/
+│   ├── requirements.txt            # Python FastAPI dependencies
+│   ├── Dockerfile                  # Container image for Render/Railway/Cloud Run
+│   ├── .env.example                # Backend env template
+│   └── app/
+│       ├── main.py                 # FastAPI app & CORS
+│       ├── config.py               # Pydantic settings
+│       ├── database.py             # Supabase client
+│       ├── auth.py                 # Supabase Auth JWT verification
+│       ├── schemas.py              # Pydantic v2 request/response models
+│       └── routers/
+│           ├── shelters.py         # REST endpoints for shelters
+│           └── bookings.py         # REST endpoints for bed bookings
+├── web/index.html                  # Worldwide live OpenStreetMap web companion
 └── src/
-    ├── config/firebaseConfig.ts    # Firebase JS SDK init + Demo Mode fallback
-    ├── types/shelter.ts            # TypeScript interfaces & route params
-    ├── constants/                  # Theme colors, facilities, emergency contacts
-    ├── data/seedShelters.ts        # Realistic sample shelters
-    ├── utils/                      # GPS distance, maps/call/share helpers, time
-    ├── services/shelterService.ts  # Real-time Firestore CRUD + local fallback
-    ├── context/                    # SheltersContext (GPS + live list) & AuthContext
-    ├── components/                 # Reusable cards, badges, chips, FAB, search
-    ├── navigation/AppNavigator.tsx # Bottom tabs + Shelters & Admin stacks
-    └── screens/                    # 7 screens (List, Detail, Map, Emergency, 3 Admin)
+    ├── config/                     # appConfig.ts & supabaseConfig.ts
+    ├── database/sqliteDb.ts        # Offline SQLite cache & sync queue
+    ├── services/                   # apiClient, shelterService, bookingService, worldwidePlacesService
+    ├── context/                    # AuthContext (Supabase Auth) & SheltersContext (GPS + Sync)
+    ├── components/                 # ShelterCard, BookingModal, BedAvailabilityBadge, EmergencyFab
+    ├── navigation/AppNavigator.tsx # Tabs: Shelters, Bookings, Map, Emergency, Admin
+    └── screens/                    # List, Detail, Bookings, Map, Emergency, 3 Admin screens
 ```
 
 ---
 
 ## Quick Start
 
-### 1. Prerequisites
-- Install **Node.js LTS** (v20+ recommended): https://nodejs.org
-- Install the **Expo Go** app on your Android or iOS phone to preview instantly.
+### 1. Set Up Supabase PostgreSQL & Auth
+1. Create a free project at [https://supabase.com](https://supabase.com).
+2. Open **SQL Editor → New Query** and run [`supabase/schema.sql`](./supabase/schema.sql).
+3. Optionally run [`supabase/seed.sql`](./supabase/seed.sql) to populate sample Tamil Nadu shelters.
+4. Go to **Authentication → Users → Add User** and create an admin email/password account.
+5. Copy your **Project URL**, **anon public key**, and **service_role key** (keep `service_role` strictly on the backend!).
 
-### 2. Install Dependencies
+### 2. Run the Python FastAPI Backend
 ```bash
+cd backend
+cp .env.example .env
+# Fill in SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
+
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+
+pip install -r requirements.txt
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+- Interactive REST API docs: `http://localhost:8000/docs`
+- Health check: `http://localhost:8000/health`
+
+### 3. Run the React Native + Expo Frontend
+```bash
+cp .env.example .env
+# Set EXPO_PUBLIC_API_URL, EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY
+# (Or leave empty to test immediately in Offline SQLite Demo Mode!)
+
 npm install
 npx expo install --fix
-```
-*(Running `npx expo install --fix` aligns patch versions cleanly with your installed Expo SDK.)*
-
-### 3. Run the App
-```bash
 npx expo start
 ```
-- Scan the QR code with **Expo Go** (iOS/Android), or press `a` (Android Emulator), `i` (iOS Simulator), or `w` (Web).
+- **Offline / Demo Admin Login** (when Supabase isn't connected yet): `admin@shelterfinder.org` / `demo1234` (or tap **Enter Demo Admin**).
 
 ---
 
-## Connecting Firebase (Live Cloud Sync)
+## REST API Endpoints
 
-The app works immediately in **Demo Mode**. To enable real-time multi-device updates with Firebase:
-
-1. Create a project at [https://console.firebase.google.com](https://console.firebase.google.com).
-2. Add a **Web App** inside your Firebase project and copy the config values.
-3. Copy `.env.example` to `.env` and fill in your credentials:
-   ```env
-   EXPO_PUBLIC_FIREBASE_API_KEY=...
-   EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=...
-   EXPO_PUBLIC_FIREBASE_PROJECT_ID=...
-   EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=...
-   EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
-   EXPO_PUBLIC_FIREBASE_APP_ID=...
-   ```
-4. In Firebase Console:
-   - Enable **Authentication → Sign-in method → Email/Password**, then create an admin account (e.g. `admin@yourorg.org`).
-   - Create a **Cloud Firestore** database.
-   - Deploy or paste the rules from [`firestore.rules`](./firestore.rules) into **Firestore → Rules** so the public can read shelters while only authenticated staff can edit them.
-5. Restart Expo (`npx expo start -c`).
-6. Open the **Admin** tab, sign in with your Firebase admin email/password, and tap **Seed Data** to populate sample shelters or add your real local shelters!
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/health` | Public | API health & Supabase status |
+| `GET` | `/api/v1/shelters` | Public | List shelters (`search`, `category`, `open_only`) |
+| `GET` | `/api/v1/shelters/{id}` | Public | Single shelter details |
+| `POST` | `/api/v1/shelters` | Staff JWT | Create shelter |
+| `PUT` | `/api/v1/shelters/{id}` | Staff JWT | Update shelter details |
+| `PATCH` | `/api/v1/shelters/{id}/beds` | Staff JWT | Update available & total beds |
+| `DELETE` | `/api/v1/shelters/{id}` | Staff JWT | Delete shelter |
+| `POST` | `/api/v1/shelters/seed` | Staff JWT | Seed sample Tamil Nadu shelters |
+| `GET` | `/api/v1/bookings` | Public | List bookings (`shelter_id`, `reference_code`) |
+| `POST` | `/api/v1/bookings` | Public | Atomic bed booking (`guestName`, `age`, `nativePlace`, `gender`) |
+| `POST` | `/api/v1/bookings/{id}/cancel` | Public | Atomic cancel + restore `+1` bed |
+| `PATCH` | `/api/v1/bookings/{id}/status` | Staff JWT | Update status (`confirmed` / `checked_in` / `cancelled`) |
 
 ---
 
-## Demo Admin Credentials (Before Firebase Is Connected)
-
-- **Email:** `admin@shelterfinder.org`
-- **Password:** `demo1234`
-
-You can also tap **"Enter Demo Admin"** directly on the Admin Sign In screen.
-
----
-
-## Customizing Emergency Numbers for Your Country
-
-Update `.env` (optional):
-```env
-EXPO_PUBLIC_EMERGENCY_NUMBER=112
-EXPO_PUBLIC_HELPLINE_NUMBER=1098
+## GitHub Setup
+```bash
+git init
+git add .
+git commit -m "Migrate Shelter Finder to Expo + FastAPI + Supabase + SQLite"
+git branch -M main
+git remote add origin https://github.com/<your-username>/shelter-finder.git
+git push -u origin main
 ```
-Additional helplines can be edited in [`src/constants/emergency.ts`](./src/constants/emergency.ts).
+Push triggers [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) which runs **TypeScript typechecking** and **FastAPI syntax/import checks** automatically.
+
+---
+
+## Expo EAS Build
+```bash
+npm install -g eas-cli
+eas login
+eas init
+# Preview Android APK
+npm run build:android
+# Production builds
+npm run build:prod
+```
+*(Update `extra.eas.projectId` in `app.json` after running `eas init`.)*

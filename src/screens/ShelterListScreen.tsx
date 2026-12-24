@@ -36,7 +36,7 @@ export function ShelterListScreen() {
     isLoading,
     isRefreshing,
     error,
-    isFirebaseLive,
+    isBackendLive,
     locationLabel,
     locationStatus,
     totalFreeBeds,
@@ -125,22 +125,22 @@ export function ShelterListScreen() {
         <View
           style={[
             styles.modeBadge,
-            isFirebaseLive ? styles.modeBadgeLive : styles.modeBadgeDemo,
+            isBackendLive ? styles.modeBadgeLive : styles.modeBadgeDemo,
           ]}
         >
           <View
             style={[
               styles.modeDot,
-              { backgroundColor: isFirebaseLive ? COLORS.available : COLORS.limited },
+              { backgroundColor: isBackendLive ? COLORS.available : COLORS.limited },
             ]}
           />
           <Text
             style={[
               styles.modeText,
-              { color: isFirebaseLive ? COLORS.available : COLORS.limited },
+              { color: isBackendLive ? COLORS.available : COLORS.limited },
             ]}
           >
-            {isFirebaseLive ? 'Live' : 'Demo Mode'}
+            {isBackendLive ? 'Live API' : 'SQLite Offline'}
           </Text>
         </View>
       </View>

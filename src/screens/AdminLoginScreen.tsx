@@ -21,7 +21,7 @@ import {
 } from '../context/AuthContext';
 
 export function AdminLoginScreen() {
-  const { signIn, signInDemo, isFirebaseLive } = useAuth();
+  const { signIn, signInDemo, isSupabaseLive } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -78,19 +78,19 @@ export function AdminLoginScreen() {
           <View style={styles.formCard}>
             <View style={styles.modeRow}>
               <Ionicons
-                name={isFirebaseLive ? 'cloud-done-outline' : 'flask-outline'}
+                name={isSupabaseLive ? 'cloud-done-outline' : 'flask-outline'}
                 size={16}
-                color={isFirebaseLive ? COLORS.available : COLORS.limited}
+                color={isSupabaseLive ? COLORS.available : COLORS.limited}
               />
               <Text
                 style={[
                   styles.modeText,
-                  { color: isFirebaseLive ? COLORS.available : COLORS.limited },
+                  { color: isSupabaseLive ? COLORS.available : COLORS.limited },
                 ]}
               >
-                {isFirebaseLive
-                  ? 'Connected to Firebase Authentication'
-                  : 'Demo Mode (Local Storage — Firebase not configured yet)'}
+                {isSupabaseLive
+                  ? 'Connected to Supabase Auth + FastAPI'
+                  : 'Offline / Demo Mode (SQLite — configure Supabase in .env)'}
               </Text>
             </View>
 
@@ -158,12 +158,12 @@ export function AdminLoginScreen() {
             </Pressable>
           </View>
 
-          {!isFirebaseLive ? (
+          {!isSupabaseLive ? (
             <View style={styles.demoCard}>
               <Text style={styles.demoTitle}>Quick Demo Access</Text>
               <Text style={styles.demoBody}>
-                You can test adding shelters, editing details, and updating live bed
-                counts right away before adding your Firebase keys to `.env`.
+                You can test adding shelters, booking beds, and updating live bed
+                counts offline in SQLite before adding your Supabase keys to `.env`.
               </Text>
               <View style={styles.credBox}>
                 <Text style={styles.credText}>Email: {DEMO_ADMIN_EMAIL}</Text>

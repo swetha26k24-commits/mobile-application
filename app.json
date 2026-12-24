@@ -2,7 +2,7 @@
   "expo": {
     "name": "Shelter Finder",
     "slug": "shelter-finder",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "shelterfinder",
@@ -40,7 +40,13 @@
         {
           "locationWhenInUsePermission": "Shelter Finder uses your location to show nearby shelters with free beds and provide GPS directions."
         }
-      ]
-    ]
+      ],
+      "expo-sqlite"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "replace-with-your-eas-project-id"
+      }
+    }
   }
 }

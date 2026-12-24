@@ -1,6 +1,8 @@
+# Node / Expo / EAS
 node_modules/
 .expo/
 dist/
+web-build/
 npm-debug.*
 *.jks
 *.p8
@@ -8,7 +10,23 @@ npm-debug.*
 *.key
 *.mobileprovision
 *.orig.*
-web-build/
+
+# Python / FastAPI
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+backend/.env
+.pytest_cache/
+
+# SQLite local files
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Secrets & OS
 .env
 .env.local
 .DS_Store

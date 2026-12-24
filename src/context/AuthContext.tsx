@@ -7,15 +7,11 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
-import {
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signOut as firebaseSignOut,
-} from 'firebase/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { auth, isFirebaseConfigured } from '../config/firebaseConfig';
+import { isSupabaseConfigured } from '../config/appConfig';
+import { supabase } from '../config/supabaseConfig';
 
-const DEMO_AUTH_KEY = '@shelter_finder:demo_admin_session';
+const DEMO_AUTH_KEY = '@shelter_finder:demo_admin_session_v2';
 
 export const DEMO_ADMIN_EMAIL = 'admin@shelterfinder.org';
 export const DEMO_ADMIN_PASSWORD = 'demo1234';
@@ -29,7 +25,7 @@ export interface AdminUser {
 interface AuthContextValue {
   user: AdminUser | null;
   isLoading: boolean;
-  isFirebaseLive: boolean;
+  isSupabaseLive: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signInDemo: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -37,57 +33,56 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-function mapFirebaseAuthError(code?: string): string {
-  switch (code) {
-    case 'auth/invalid-email':
-      return 'Please enter a valid email address.';
-    case 'auth/user-not-found':
-    case 'auth/wrong-password':
-    case 'auth/invalid-credential':
-      return 'Incorrect email or password. Please try again.';
-    case 'auth/too-many-requests':
-      return 'Too many failed attempts. Please wait a moment and try again.';
-    case 'auth/network-request-failed':
-      return 'No internet connection. Please check your network and try again.';
-    default:
-      return 'Unable to sign in right now. Please check your credentials.';
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AdminUser | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    if (isFirebaseConfigured && auth) {
-      const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-        if (firebaseUser) {
+    if (isSupabaseConfigured && supabase) {
+      supabase.auth
+        .getSession()
+        .then(({ data: { session } }) => {
+          if (session?.user) {
+            setUser({
+              email: session.user.email ?? 'admin@shelterfinder.org',
+              displayName:
+                (session.user.user_metadata?.full_name as string | undefined) ||
+                session.user.email ||
+                'Shelter Staff',
+              isDemo: false,
+            });
+          } else {
+            setUser(null);
+          }
+        })
+        .finally(() => setIsLoading(false));
+
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session?.user) {
           setUser({
-            email: firebaseUser.email ?? 'admin@shelterfinder.org',
-            displayName: firebaseUser.displayName || firebaseUser.email || 'Shelter Admin',
+            email: session.user.email ?? 'admin@shelterfinder.org',
+            displayName:
+              (session.user.user_metadata?.full_name as string | undefined) ||
+              session.user.email ||
+              'Shelter Staff',
             isDemo: false,
           });
         } else {
           setUser(null);
         }
-        setIsLoading(false);
       });
-      return unsubscribe;
+
+      return () => subscription.unsubscribe();
     }
 
     AsyncStorage.getItem(DEMO_AUTH_KEY)
       .then((raw) => {
-        if (raw) {
-          const parsed = JSON.parse(raw) as AdminUser;
-          setUser(parsed);
-        }
+        if (raw) setUser(JSON.parse(raw) as AdminUser);
       })
-      .catch(() => {
-        // Ignore corrupt session cache
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
+      .catch(() => {})
+      .finally(() => setIsLoading(false));
   }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
@@ -96,21 +91,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error('Please enter both your email and password.');
     }
 
-    if (isFirebaseConfigured && auth) {
-      try {
-        await signInWithEmailAndPassword(auth, trimmedEmail, password);
-      } catch (err) {
-        const code = (err as { code?: string })?.code;
-        throw new Error(mapFirebaseAuthError(code));
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: trimmedEmail,
+        password,
+      });
+      if (error) {
+        throw new Error(error.message || 'Incorrect email or password.');
       }
       return;
     }
 
-    // Demo Mode login check
-    if (
-      trimmedEmail === DEMO_ADMIN_EMAIL &&
-      password.trim() === DEMO_ADMIN_PASSWORD
-    ) {
+    if (trimmedEmail === DEMO_ADMIN_EMAIL && password.trim() === DEMO_ADMIN_PASSWORD) {
       const demoUser: AdminUser = {
         email: DEMO_ADMIN_EMAIL,
         displayName: 'Demo Admin',
@@ -121,14 +113,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    throw new Error(
-      `Demo Mode credentials: ${DEMO_ADMIN_EMAIL} / ${DEMO_ADMIN_PASSWORD}`
-    );
+    throw new Error(`Demo Mode credentials: ${DEMO_ADMIN_EMAIL} / ${DEMO_ADMIN_PASSWORD}`);
   }, []);
 
   const signInDemo = useCallback(async () => {
-    if (isFirebaseConfigured) {
-      throw new Error('Demo sign-in is only available when Firebase is not configured.');
+    if (isSupabaseConfigured) {
+      throw new Error('Demo sign-in is only available when Supabase Auth is not configured.');
     }
     const demoUser: AdminUser = {
       email: DEMO_ADMIN_EMAIL,
@@ -140,8 +130,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    if (isFirebaseConfigured && auth) {
-      await firebaseSignOut(auth);
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut();
       setUser(null);
       return;
     }
@@ -153,7 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       isLoading,
-      isFirebaseLive: isFirebaseConfigured,
+      isSupabaseLive: isSupabaseConfigured,
       signIn,
       signInDemo,
       signOut,

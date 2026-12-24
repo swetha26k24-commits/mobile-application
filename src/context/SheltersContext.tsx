@@ -9,7 +9,8 @@ import React, {
 } from 'react';
 import * as Location from 'expo-location';
 import { DEFAULT_CENTER } from '../data/seedShelters';
-import { isFirebaseConfigured } from '../config/firebaseConfig';
+import { isCloudLive } from '../config/appConfig';
+import { initOfflineDb } from '../database/sqliteDb';
 import { fetchSheltersOnce, subscribeToShelters } from '../services/shelterService';
 import type { Coordinates, Shelter, ShelterWithDistance } from '../types/shelter';
 import { calculateDistanceKm } from '../utils/geo';
@@ -26,7 +27,7 @@ interface SheltersContextValue {
   isLoading: boolean;
   isRefreshing: boolean;
   error: string | null;
-  isFirebaseLive: boolean;
+  isBackendLive: boolean;
   totalFreeBeds: number;
   openShelterCount: number;
   refreshShelters: () => Promise<void>;
@@ -90,6 +91,7 @@ export function SheltersProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
+    initOfflineDb();
     const unsubscribe = subscribeToShelters(
       (items) => {
         if (!mounted) return;
@@ -168,7 +170,7 @@ export function SheltersProvider({ children }: { children: ReactNode }) {
       isLoading,
       isRefreshing,
       error,
-      isFirebaseLive: isFirebaseConfigured,
+      isBackendLive: isCloudLive,
       totalFreeBeds,
       openShelterCount,
       refreshShelters,

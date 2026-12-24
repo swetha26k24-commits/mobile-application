@@ -1,0 +1,18 @@
+{
+  "name": "Shelter Finder",
+  "short_name": "Shelter Finder",
+  "description": "Find nearby shelters with free beds worldwide, in India & Tamil Nadu. Live GPS, direct calling, emergency help, and instant bed booking.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F766E",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "../assets/icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

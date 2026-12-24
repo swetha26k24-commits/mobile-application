@@ -29,7 +29,7 @@ import { formatUpdatedAgo, getBedStatus } from '../utils/time';
 
 export function AdminDashboardScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
-  const { user, signOut, isFirebaseLive } = useAuth();
+  const { user, signOut, isSupabaseLive } = useAuth();
   const { shelters } = useShelters();
 
   const [query, setQuery] = useState('');
@@ -125,23 +125,23 @@ export function AdminDashboardScreen() {
   };
 
   const handleSeedOrReset = () => {
-    const actionLabel = isFirebaseLive ? 'Seed Sample Shelters' : 'Reset Demo Data';
-    const message = isFirebaseLive
-      ? 'This will add 7 sample shelters to your Cloud Firestore database (updating any matching IDs).'
-      : 'This will restore the default sample shelters in local Demo Mode.';
+    const actionLabel = isSupabaseLive ? 'Seed Sample Shelters' : 'Reset Local Data';
+    const message = isSupabaseLive
+      ? 'This will seed sample Tamil Nadu & India shelters into Supabase PostgreSQL via FastAPI.'
+      : 'This will restore the default sample shelters in local SQLite offline storage.';
 
     Alert.alert(actionLabel, message, [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: isFirebaseLive ? 'Seed Now' : 'Reset',
+        text: isSupabaseLive ? 'Seed Now' : 'Reset',
         onPress: async () => {
           setIsSeeding(true);
           try {
             await seedSampleShelters(user?.displayName || 'Admin');
             showTempFeedback(
-              isFirebaseLive
-                ? 'Sample shelters added to Firestore!'
-                : 'Demo shelters restored!'
+              isSupabaseLive
+                ? 'Sample shelters synced to Supabase PostgreSQL!'
+                : 'Local SQLite shelters restored!'
             );
           } catch (err) {
             Alert.alert(
@@ -175,10 +175,12 @@ export function AdminDashboardScreen() {
           <Text
             style={[
               styles.syncLabel,
-              { color: isFirebaseLive ? COLORS.available : COLORS.limited },
+              { color: isSupabaseLive ? COLORS.available : COLORS.limited },
             ]}
           >
-            {isFirebaseLive ? '● Firebase Firestore Live Sync' : '● Demo Mode (Local AsyncStorage)'}
+            {isSupabaseLive
+              ? '● FastAPI + Supabase PostgreSQL Sync'
+              : '● Offline Mode (SQLite Cache)'}
           </Text>
         </View>
         <Pressable style={styles.signOutBtn} onPress={handleSignOut}>
@@ -234,7 +236,7 @@ export function AdminDashboardScreen() {
             <>
               <Ionicons name="refresh-outline" size={18} color={COLORS.primary} />
               <Text style={styles.seedBtnText}>
-                {isFirebaseLive ? 'Seed Data' : 'Reset Demo'}
+                {isSupabaseLive ? 'Seed Data' : 'Reset Demo'}
               </Text>
             </>
           )}
