@@ -1,3 +1,6 @@
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
 const rawApiUrl = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
 const rawSupabaseUrl = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').trim();
 const rawSupabaseAnonKey = (process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '').trim();
@@ -24,3 +27,15 @@ export const isSupabaseConfigured =
   !isPlaceholder(rawSupabaseUrl) && !isPlaceholder(rawSupabaseAnonKey);
 
 export const isCloudLive = isApiConfigured && isSupabaseConfigured;
+
+/**
+ * On Android standalone APKs, mounting react-native-maps <MapView> without a
+ * Google Maps API key crashes the app. Only mount native MapView when safe.
+ */
+const androidMapsKey = (
+  Constants.expoConfig?.android?.config as { googleMaps?: { apiKey?: string } } | undefined
+)?.googleMaps?.apiKey;
+
+export const canUseNativeMapView =
+  Platform.OS === 'ios' || (Platform.OS === 'android' && Boolean(androidMapsKey?.trim()));
+

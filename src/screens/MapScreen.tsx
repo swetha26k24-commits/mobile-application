@@ -11,9 +11,10 @@ import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import MapView, { Marker, type Region } from 'react-native-maps';
+import type { Region } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { canUseNativeMapView } from '../config/appConfig';
 import { BedAvailabilityBadge } from '../components/BedAvailabilityBadge';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 import { useShelters } from '../context/SheltersContext';
@@ -30,10 +31,27 @@ type MapNavProp = CompositeNavigationProp<
   NativeStackNavigationProp<SheltersStackParamList>
 >;
 
+type NativeMapsModule = {
+  default: React.ComponentType<Record<string, unknown>>;
+  Marker: React.ComponentType<Record<string, unknown>>;
+};
+
+function loadNativeMaps(): NativeMapsModule | null {
+  if (!canUseNativeMapView || Platform.OS === 'web') return null;
+  try {
+    // Lazily required so Android APKs without a Google Maps key never load native map code
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('react-native-maps') as NativeMapsModule;
+  } catch {
+    return null;
+  }
+}
+
 export function MapScreen() {
   const navigation = useNavigation<MapNavProp>();
-  const mapRef = useRef<MapView | null>(null);
+  const mapRef = useRef<{ animateToRegion?: (region: Region, duration?: number) => void } | null>(null);
   const { activeShelters, userLocation, refreshLocation } = useShelters();
+  const nativeMaps = useMemo(() => loadNativeMaps(), []);
 
   const [openOnly, setOpenOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -58,7 +76,7 @@ export function MapScreen() {
 
   const handleRecenter = async () => {
     const coords = await refreshLocation();
-    mapRef.current?.animateToRegion(
+    mapRef.current?.animateToRegion?.(
       {
         latitude: coords.latitude,
         longitude: coords.longitude,
@@ -76,18 +94,37 @@ export function MapScreen() {
     } as never);
   };
 
-  if (Platform.OS === 'web') {
+  if (!nativeMaps || Platform.OS === 'web') {
     return (
       <SafeAreaView style={styles.webSafe} edges={['bottom']}>
         <View style={styles.webNotice}>
           <Ionicons name="map-outline" size={26} color={COLORS.primary} />
           <View style={styles.webNoticeTextWrap}>
-            <Text style={styles.webNoticeTitle}>Interactive Map on Mobile</Text>
+            <Text style={styles.webNoticeTitle}>Nearby Shelter Locations</Text>
             <Text style={styles.webNoticeBody}>
-              Full GPS map pins run natively on iOS & Android via Expo Go. Tap any
-              shelter below to launch turn-by-turn Google Maps directions.
+              Tap any shelter below to open turn-by-turn GPS navigation directly in
+              Google Maps, or call right away.
             </Text>
           </View>
+        </View>
+        <View style={{ paddingHorizontal: SPACING.lg, marginBottom: SPACING.sm, flexDirection: 'row', gap: SPACING.sm }}>
+          <Pressable
+            style={[styles.filterPill, openOnly ? styles.filterPillActive : null]}
+            onPress={() => setOpenOnly((prev) => !prev)}
+          >
+            <Ionicons
+              name={openOnly ? 'checkmark-circle' : 'filter-outline'}
+              size={16}
+              color={openOnly ? COLORS.textInverse : COLORS.primary}
+            />
+            <Text style={[styles.filterPillText, openOnly ? styles.filterPillTextActive : null]}>
+              {openOnly ? 'Beds Open Only' : 'All Shelters'}
+            </Text>
+          </Pressable>
+          <Pressable style={styles.filterPill} onPress={handleRecenter}>
+            <Ionicons name="locate" size={16} color={COLORS.primary} />
+            <Text style={styles.filterPillText}>Refresh GPS</Text>
+          </Pressable>
         </View>
         <FlatList
           data={visibleShelters}
@@ -123,6 +160,13 @@ export function MapScreen() {
                   <Ionicons name="call-outline" size={16} color={COLORS.primary} />
                   <Text style={styles.callBtnText}>Call</Text>
                 </Pressable>
+                <Pressable
+                  style={styles.detailBtn}
+                  onPress={() => handleOpenDetail(item.id)}
+                >
+                  <Text style={styles.detailBtnText}>Details</Text>
+                  <Ionicons name="chevron-forward" size={16} color={COLORS.textSecondary} />
+                </Pressable>
               </View>
             </View>
           )}
@@ -131,9 +175,12 @@ export function MapScreen() {
     );
   }
 
+  const NativeMapView = nativeMaps.default;
+  const NativeMarker = nativeMaps.Marker;
+
   return (
     <View style={styles.container}>
-      <MapView
+      <NativeMapView
         ref={mapRef}
         style={styles.map}
         initialRegion={initialRegion}
@@ -149,7 +196,7 @@ export function MapScreen() {
                 ? COLORS.limited
                 : COLORS.full;
           return (
-            <Marker
+            <NativeMarker
               key={shelter.id}
               coordinate={shelter.location}
               title={shelter.name}
@@ -159,7 +206,7 @@ export function MapScreen() {
             />
           );
         })}
-      </MapView>
+      </NativeMapView>
 
       {/* Top overlay controls */}
       <View style={styles.topOverlay}>

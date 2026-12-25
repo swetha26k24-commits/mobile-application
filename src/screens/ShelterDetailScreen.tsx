@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -10,7 +10,7 @@ import {
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import MapView, { Marker } from 'react-native-maps';
+import { canUseNativeMapView } from '../config/appConfig';
 import { BedAvailabilityBadge } from '../components/BedAvailabilityBadge';
 import { BookingModal } from '../components/BookingModal';
 import { EmptyState } from '../components/EmptyState';
@@ -27,10 +27,27 @@ import {
 } from '../utils/geo';
 import { formatUpdatedAgo, getBedStatus } from '../utils/time';
 
+type NativeMapsModule = {
+  default: React.ComponentType<Record<string, unknown>>;
+  Marker: React.ComponentType<Record<string, unknown>>;
+};
+
+function loadNativeMaps(): NativeMapsModule | null {
+  if (!canUseNativeMapView || Platform.OS === 'web') return null;
+  try {
+    // Lazily required so Android APKs without a Google Maps key never load native map code
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('react-native-maps') as NativeMapsModule;
+  } catch {
+    return null;
+  }
+}
+
 export function ShelterDetailScreen() {
   const route = useRoute<RouteProp<SheltersStackParamList, 'ShelterDetail'>>();
   const { getShelterById } = useShelters();
   const [bookingVisible, setBookingVisible] = useState(false);
+  const nativeMaps = useMemo(() => loadNativeMaps(), []);
   const shelter = getShelterById(route.params.shelterId);
 
   if (!shelter) {
@@ -156,12 +173,12 @@ export function ShelterDetailScreen() {
 
           <Text style={styles.addressText}>{shelter.address}</Text>
 
-          {Platform.OS !== 'web' ? (
+          {nativeMaps && Platform.OS !== 'web' ? (
             <Pressable
               style={styles.mapPreviewWrap}
               onPress={() => openGpsNavigation(shelter.location, shelter.name, shelter.address)}
             >
-              <MapView
+              <nativeMaps.default
                 style={styles.mapPreview}
                 initialRegion={{
                   latitude: shelter.location.latitude,
@@ -174,13 +191,13 @@ export function ShelterDetailScreen() {
                 pitchEnabled={false}
                 rotateEnabled={false}
               >
-                <Marker
+                <nativeMaps.Marker
                   coordinate={shelter.location}
                   title={shelter.name}
                   description={`${shelter.availableBeds} beds free`}
                   pinColor={pinColor}
                 />
-              </MapView>
+              </nativeMaps.default>
               <View style={styles.mapOverlayHint}>
                 <Ionicons name="open-outline" size={13} color={COLORS.textInverse} />
                 <Text style={styles.mapOverlayHintText}>Tap to navigate</Text>

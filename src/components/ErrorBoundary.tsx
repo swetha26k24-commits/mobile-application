@@ -1,5 +1,5 @@
 import React, { Component, type ErrorInfo, type ReactNode } from 'react';
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SPACING } from '../constants/theme';
 import { PRIMARY_EMERGENCY_NUMBER } from '../constants/emergency';
@@ -11,13 +11,17 @@ interface Props {
 
 interface State {
   hasError: boolean;
+  errorMessage: string | null;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { hasError: false };
+  state: State = { hasError: false, errorMessage: null };
 
-  static getDerivedStateFromError(): State {
-    return { hasError: true };
+  static getDerivedStateFromError(error: Error): State {
+    return {
+      hasError: true,
+      errorMessage: error?.message ? error.message.slice(0, 180) : null,
+    };
   }
 
   componentDidCatch(_error: Error, _info: ErrorInfo) {
@@ -25,7 +29,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   handleRetry = () => {
-    this.setState({ hasError: false });
+    this.setState({ hasError: false, errorMessage: null });
   };
 
   render() {
@@ -34,14 +38,17 @@ export class ErrorBoundary extends Component<Props, State> {
     }
 
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <View style={styles.card}>
           <Ionicons name="alert-circle-outline" size={44} color={COLORS.primary} />
           <Text style={styles.title}>Something went wrong</Text>
           <Text style={styles.body}>
             The app ran into an unexpected display error. Tap below to try again.
-            If you need urgent help right now, call {PRIMARY_EMERGENCY_NUMBER} or 211.
+            If you need urgent help right now, call {PRIMARY_EMERGENCY_NUMBER} or 1913.
           </Text>
+          {this.state.errorMessage ? (
+            <Text style={styles.detail}>{this.state.errorMessage}</Text>
+          ) : null}
           <Pressable style={styles.primaryBtn} onPress={this.handleRetry}>
             <Text style={styles.primaryText}>Try Again</Text>
           </Pressable>
@@ -53,7 +60,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <Text style={styles.primaryText}>Call {PRIMARY_EMERGENCY_NUMBER}</Text>
           </Pressable>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 }
@@ -85,6 +92,16 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 22,
+  },
+  detail: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    textAlign: 'center',
+    backgroundColor: COLORS.surfaceMuted,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs + 2,
+    borderRadius: RADIUS.sm,
+    width: '100%',
   },
   primaryBtn: {
     width: '100%',

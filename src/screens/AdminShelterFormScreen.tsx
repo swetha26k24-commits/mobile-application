@@ -332,7 +332,7 @@ export function AdminShelterFormScreen() {
               style={styles.input}
               value={address}
               onChangeText={setAddress}
-              placeholder="412 NW Glisan St, Portland, OR"
+              placeholder="EVR Periyar Salai, Chennai, Tamil Nadu 600003"
               placeholderTextColor={COLORS.textMuted}
             />
 
@@ -341,7 +341,7 @@ export function AdminShelterFormScreen() {
               style={styles.input}
               value={neighborhood}
               onChangeText={setNeighborhood}
-              placeholder="Downtown"
+              placeholder="Central Chennai"
               placeholderTextColor={COLORS.textMuted}
             />
 
@@ -442,7 +442,7 @@ export function AdminShelterFormScreen() {
               value={phone}
               onChangeText={setPhone}
               keyboardType="phone-pad"
-              placeholder="(503) 555-0142"
+              placeholder="e.g. 1913 or +91 98765 43210"
               placeholderTextColor={COLORS.textMuted}
             />
 

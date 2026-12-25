@@ -1,5 +1,5 @@
-import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   isSupabaseConfigured,
@@ -10,6 +10,17 @@ import {
 let supabase: SupabaseClient | null = null;
 
 if (isSupabaseConfigured) {
+  if (Platform.OS !== 'web' && typeof globalThis.URL === 'undefined') {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { setupURLPolyfill } = require('react-native-url-polyfill') as {
+        setupURLPolyfill: () => void;
+      };
+      setupURLPolyfill();
+    } catch {
+      // Hermes / RN 0.88 ships native URL support; ignore polyfill failure
+    }
+  }
   supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: {
       storage: AsyncStorage,

@@ -138,12 +138,11 @@ npx expo start
 ---
 
 ## GitHub Setup
+Repository: `https://github.com/swetha26k24-commits/mobile-application`
+
 ```bash
-git init
 git add .
-git commit -m "Migrate Shelter Finder to Expo + FastAPI + Supabase + SQLite"
-git branch -M main
-git remote add origin https://github.com/<your-username>/shelter-finder.git
+git commit -m "Fix Android APK crashes and update Shelter Finder"
 git push -u origin main
 ```
 Push triggers [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) which runs **TypeScript typechecking** and **FastAPI syntax/import checks** automatically.
@@ -151,13 +150,13 @@ Push triggers [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) which run
 ---
 
 ## Expo EAS Build
+Project is linked to `@swethanallasamy/shelter-finder` (`projectId: 2a74fe14-ee4d-4182-97e1-cc44b27ee716`).
+
 ```bash
 npm install -g eas-cli
 eas login
-eas init
 # Preview Android APK
 npm run build:android
 # Production builds
 npm run build:prod
 ```
-*(Update `extra.eas.projectId` in `app.json` after running `eas init`.)*

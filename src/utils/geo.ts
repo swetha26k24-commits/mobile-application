@@ -57,25 +57,28 @@ export async function openGpsNavigation(
   try {
     if (Platform.OS === 'ios') {
       const appleUrl = `http://maps.apple.com/?daddr=${latitude},${longitude}&dirflg=w&q=${encodedLabel}`;
-      const canOpenApple = await Linking.canOpenURL(appleUrl);
-      if (canOpenApple) {
+      try {
         await Linking.openURL(appleUrl);
         return;
+      } catch {
+        // Fallback to web Google Maps below
       }
     }
 
     if (Platform.OS === 'android') {
-      const googleNavUrl = `google.navigation:q=${latitude},${longitude}&mode=w`;
-      const canOpenGoogleNav = await Linking.canOpenURL(googleNavUrl);
-      if (canOpenGoogleNav) {
-        await Linking.openURL(googleNavUrl);
+      // Android 11+ restricts canOpenURL without <queries>; attempt openURL directly.
+      try {
+        await Linking.openURL(`google.navigation:q=${latitude},${longitude}&mode=w`);
         return;
-      }
-      const geoUrl = `geo:${latitude},${longitude}?q=${latitude},${longitude}(${encodedLabel})`;
-      const canOpenGeo = await Linking.canOpenURL(geoUrl);
-      if (canOpenGeo) {
-        await Linking.openURL(geoUrl);
-        return;
+      } catch {
+        try {
+          await Linking.openURL(
+            `geo:${latitude},${longitude}?q=${latitude},${longitude}(${encodedLabel})`
+          );
+          return;
+        } catch {
+          // Fallback to web Google Maps below
+        }
       }
     }
 
@@ -102,20 +105,11 @@ export async function callPhoneNumber(phone: string, label?: string): Promise<vo
 
   const telUrl = `tel:${cleaned}`;
   try {
-    const supported = await Linking.canOpenURL(telUrl);
-    if (supported) {
-      await Linking.openURL(telUrl);
-    } else {
-      Alert.alert(
-        label ?? 'Call Number',
-        `Dial this number from your phone:\n\n${phone}`,
-        [{ text: 'OK' }]
-      );
-    }
+    await Linking.openURL(telUrl);
   } catch {
     Alert.alert(
       label ?? 'Call Number',
-      `Please dial:\n\n${phone}`,
+      `Please dial this number from your phone:\n\n${phone}`,
       [{ text: 'OK' }]
     );
   }

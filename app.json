@@ -7,11 +7,6 @@
     "userInterfaceStyle": "light",
     "scheme": "shelterfinder",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0F766E"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.shelterfinder.app",
@@ -26,8 +21,8 @@
         "backgroundColor": "#0F766E"
       },
       "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
     "web": {
@@ -41,12 +36,15 @@
           "locationWhenInUsePermission": "Shelter Finder uses your location to show nearby shelters with free beds and provide GPS directions."
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-status-bar",
+      "expo-font"
     ],
     "extra": {
       "eas": {
-        "projectId": "replace-with-your-eas-project-id"
+        "projectId": "2a74fe14-ee4d-4182-97e1-cc44b27ee716"
       }
-    }
+    },
+    "owner": "swethanallasamy"
   }
 }

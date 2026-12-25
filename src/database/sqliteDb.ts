@@ -21,10 +21,11 @@ type SqliteDbLike = {
 };
 
 let nativeDb: SqliteDbLike | null = null;
+let sqliteDisabled = false;
 let initialized = false;
 
 function getNativeDb(): SqliteDbLike | null {
-  if (Platform.OS === 'web') return null;
+  if (Platform.OS === 'web' || sqliteDisabled) return null;
   if (nativeDb) return nativeDb;
   try {
     // Dynamically required so web bundles never crash on missing native SQLite binary
@@ -35,33 +36,33 @@ function getNativeDb(): SqliteDbLike | null {
     nativeDb = SQLite.openDatabaseSync('shelter_finder_offline.db');
     return nativeDb;
   } catch {
+    sqliteDisabled = true;
     return null;
   }
+}
+
+function disableSqlite(): void {
+  sqliteDisabled = true;
+  nativeDb = null;
 }
 
 export function initOfflineDb(): void {
   if (initialized) return;
   const db = getNativeDb();
   if (db) {
-    db.execSync(`
-      CREATE TABLE IF NOT EXISTS shelters_cache (
-        id TEXT PRIMARY KEY NOT NULL,
-        data TEXT NOT NULL,
-        updated_at TEXT NOT NULL
+    try {
+      db.execSync(
+        'CREATE TABLE IF NOT EXISTS shelters_cache (id TEXT PRIMARY KEY NOT NULL, data TEXT NOT NULL, updated_at TEXT NOT NULL);'
       );
-      CREATE TABLE IF NOT EXISTS bookings_cache (
-        id TEXT PRIMARY KEY NOT NULL,
-        data TEXT NOT NULL,
-        created_at TEXT NOT NULL
+      db.execSync(
+        'CREATE TABLE IF NOT EXISTS bookings_cache (id TEXT PRIMARY KEY NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL);'
       );
-      CREATE TABLE IF NOT EXISTS sync_queue (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        method TEXT NOT NULL,
-        endpoint TEXT NOT NULL,
-        payload TEXT NOT NULL,
-        created_at TEXT NOT NULL
+      db.execSync(
+        'CREATE TABLE IF NOT EXISTS sync_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, method TEXT NOT NULL, endpoint TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL);'
       );
-    `);
+    } catch {
+      disableSqlite();
+    }
   }
   initialized = true;
 }
@@ -70,14 +71,18 @@ export async function cacheSheltersLocally(shelters: Shelter[]): Promise<void> {
   initOfflineDb();
   const db = getNativeDb();
   if (db) {
-    db.execSync('DELETE FROM shelters_cache;');
-    for (const s of shelters) {
-      db.runSync(
-        'INSERT OR REPLACE INTO shelters_cache (id, data, updated_at) VALUES (?, ?, ?)',
-        [s.id, JSON.stringify(s), s.updatedAt]
-      );
+    try {
+      db.execSync('DELETE FROM shelters_cache;');
+      for (const s of shelters) {
+        db.runSync(
+          'INSERT OR REPLACE INTO shelters_cache (id, data, updated_at) VALUES (?, ?, ?)',
+          [s.id, JSON.stringify(s), s.updatedAt]
+        );
+      }
+      return;
+    } catch {
+      disableSqlite();
     }
-    return;
   }
   await AsyncStorage.setItem(WEB_SHELTERS_KEY, JSON.stringify(shelters));
 }
@@ -86,18 +91,22 @@ export async function getCachedSheltersLocally(): Promise<Shelter[]> {
   initOfflineDb();
   const db = getNativeDb();
   if (db) {
-    const rows = db.getAllSync<{ data: string }>(
-      'SELECT data FROM shelters_cache ORDER BY id ASC'
-    );
-    return rows
-      .map((row) => {
-        try {
-          return JSON.parse(row.data) as Shelter;
-        } catch {
-          return null;
-        }
-      })
-      .filter((item): item is Shelter => item !== null);
+    try {
+      const rows = db.getAllSync<{ data: string }>(
+        'SELECT data FROM shelters_cache ORDER BY id ASC'
+      );
+      return rows
+        .map((row) => {
+          try {
+            return JSON.parse(row.data) as Shelter;
+          } catch {
+            return null;
+          }
+        })
+        .filter((item): item is Shelter => item !== null);
+    } catch {
+      disableSqlite();
+    }
   }
   const raw = await AsyncStorage.getItem(WEB_SHELTERS_KEY);
   if (!raw) return [];
@@ -113,14 +122,18 @@ export async function cacheBookingsLocally(bookings: BedBooking[]): Promise<void
   initOfflineDb();
   const db = getNativeDb();
   if (db) {
-    db.execSync('DELETE FROM bookings_cache;');
-    for (const b of bookings) {
-      db.runSync(
-        'INSERT OR REPLACE INTO bookings_cache (id, data, created_at) VALUES (?, ?, ?)',
-        [b.id, JSON.stringify(b), b.createdAt]
-      );
+    try {
+      db.execSync('DELETE FROM bookings_cache;');
+      for (const b of bookings) {
+        db.runSync(
+          'INSERT OR REPLACE INTO bookings_cache (id, data, created_at) VALUES (?, ?, ?)',
+          [b.id, JSON.stringify(b), b.createdAt]
+        );
+      }
+      return;
+    } catch {
+      disableSqlite();
     }
-    return;
   }
   await AsyncStorage.setItem(WEB_BOOKINGS_KEY, JSON.stringify(bookings));
 }
@@ -129,18 +142,22 @@ export async function getCachedBookingsLocally(): Promise<BedBooking[]> {
   initOfflineDb();
   const db = getNativeDb();
   if (db) {
-    const rows = db.getAllSync<{ data: string }>(
-      'SELECT data FROM bookings_cache ORDER BY created_at DESC'
-    );
-    return rows
-      .map((row) => {
-        try {
-          return JSON.parse(row.data) as BedBooking;
-        } catch {
-          return null;
-        }
-      })
-      .filter((item): item is BedBooking => item !== null);
+    try {
+      const rows = db.getAllSync<{ data: string }>(
+        'SELECT data FROM bookings_cache ORDER BY created_at DESC'
+      );
+      return rows
+        .map((row) => {
+          try {
+            return JSON.parse(row.data) as BedBooking;
+          } catch {
+            return null;
+          }
+        })
+        .filter((item): item is BedBooking => item !== null);
+    } catch {
+      disableSqlite();
+    }
   }
   const raw = await AsyncStorage.getItem(WEB_BOOKINGS_KEY);
   if (!raw) return [];
@@ -161,11 +178,15 @@ export async function enqueueOfflineRequest(
   const createdAt = new Date().toISOString();
   const db = getNativeDb();
   if (db) {
-    db.runSync(
-      'INSERT INTO sync_queue (method, endpoint, payload, created_at) VALUES (?, ?, ?, ?)',
-      [method, endpoint, JSON.stringify(payload), createdAt]
-    );
-    return;
+    try {
+      db.runSync(
+        'INSERT INTO sync_queue (method, endpoint, payload, created_at) VALUES (?, ?, ?, ?)',
+        [method, endpoint, JSON.stringify(payload), createdAt]
+      );
+      return;
+    } catch {
+      disableSqlite();
+    }
   }
   const current = await getPendingSyncQueue();
   const next: SyncQueueItem[] = [
@@ -179,9 +200,13 @@ export async function getPendingSyncQueue(): Promise<SyncQueueItem[]> {
   initOfflineDb();
   const db = getNativeDb();
   if (db) {
-    return db.getAllSync<SyncQueueItem>(
-      'SELECT id, method, endpoint, payload, created_at as createdAt FROM sync_queue ORDER BY id ASC'
-    );
+    try {
+      return db.getAllSync<SyncQueueItem>(
+        'SELECT id, method, endpoint, payload, created_at as createdAt FROM sync_queue ORDER BY id ASC'
+      );
+    } catch {
+      disableSqlite();
+    }
   }
   const raw = await AsyncStorage.getItem(WEB_QUEUE_KEY);
   if (!raw) return [];
@@ -197,8 +222,12 @@ export async function removePendingSyncItem(id: number): Promise<void> {
   initOfflineDb();
   const db = getNativeDb();
   if (db) {
-    db.runSync('DELETE FROM sync_queue WHERE id = ?', [id]);
-    return;
+    try {
+      db.runSync('DELETE FROM sync_queue WHERE id = ?', [id]);
+      return;
+    } catch {
+      disableSqlite();
+    }
   }
   const current = await getPendingSyncQueue();
   await AsyncStorage.setItem(

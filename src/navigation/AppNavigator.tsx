@@ -1,5 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -94,6 +95,9 @@ function AdminNavigator() {
 }
 
 export function AppNavigator() {
+  const insets = useSafeAreaInsets();
+  const tabBottomPadding = Math.max(8, insets.bottom);
+
   return (
     <NavigationContainer>
       <Tab.Navigator
@@ -106,8 +110,8 @@ export function AppNavigator() {
             backgroundColor: COLORS.surface,
             borderTopColor: COLORS.borderLight,
             borderTopWidth: 1,
-            height: 64,
-            paddingBottom: 8,
+            height: 58 + tabBottomPadding,
+            paddingBottom: tabBottomPadding,
             paddingTop: 6,
           },
           tabBarLabelStyle: {
