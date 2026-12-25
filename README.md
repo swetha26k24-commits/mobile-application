@@ -114,7 +114,9 @@ npm install
 npx expo install --fix
 npx expo start
 ```
-- **Offline / Demo Admin Login** (when Supabase isn't connected yet): `admin@shelterfinder.org` / `demo1234` (or tap **Enter Demo Admin**).
+- **App Flow (v2.1.0):** Branded Splash Screen → **Login / Sign-Up** (persistent local demo session) → **Home** (nearby shelters & bed booking), **History** (saved bookings), **Map**, **Emergency**, and **Profile** (edit details, Admin Dashboard for admins, Log Out).
+- **Local Demo Member Login:** `user@shelterfinder.org` / `user1234`
+- **Local Demo Admin Login:** `admin@shelterfinder.org` / `demo1234` (opens *Manage Shelters* from the **Profile** tab).
 
 ---
 

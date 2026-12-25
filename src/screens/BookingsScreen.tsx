@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,15 +13,23 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState } from '../components/EmptyState';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
 import { useShelters } from '../context/SheltersContext';
-import { cancelBedBooking, subscribeToBookings } from '../services/bookingService';
+import {
+  cancelBedBooking,
+  clearCancelledBookings,
+  deleteBookingFromHistory,
+  subscribeToBookings,
+} from '../services/bookingService';
 import type { BedBooking } from '../types/shelter';
 import { callPhoneNumber, openGpsNavigation } from '../utils/geo';
+
+type HistoryFilter = 'all' | 'confirmed' | 'cancelled';
 
 export function BookingsScreen() {
   const { getShelterById } = useShelters();
   const [bookings, setBookings] = useState<BedBooking[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<HistoryFilter>('all');
 
   useEffect(() => {
     const unsubscribe = subscribeToBookings(
@@ -33,6 +41,19 @@ export function BookingsScreen() {
     );
     return unsubscribe;
   }, []);
+
+  const cancelledCount = useMemo(
+    () => bookings.filter((b) => b.status === 'cancelled').length,
+    [bookings]
+  );
+
+  const visibleBookings = useMemo(() => {
+    if (filter === 'all') return bookings;
+    if (filter === 'confirmed') {
+      return bookings.filter((b) => b.status === 'confirmed' || b.status === 'checked_in');
+    }
+    return bookings.filter((b) => b.status === 'cancelled');
+  }, [bookings, filter]);
 
   const handleCancel = (booking: BedBooking) => {
     Alert.alert(
@@ -61,6 +82,40 @@ export function BookingsScreen() {
     );
   };
 
+  const handleDeleteRecord = (booking: BedBooking) => {
+    Alert.alert(
+      'Remove from History',
+      `Delete cancelled record ${booking.referenceCode} from your saved history?`,
+      [
+        { text: 'Keep', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => {
+            void deleteBookingFromHistory(booking.id);
+          },
+        },
+      ]
+    );
+  };
+
+  const handleClearCancelled = () => {
+    Alert.alert(
+      'Clear Cancelled History',
+      `Remove all ${cancelledCount} cancelled booking record(s) from saved history?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear All',
+          style: 'destructive',
+          onPress: () => {
+            void clearCancelledBookings();
+          },
+        },
+      ]
+    );
+  };
+
   if (isLoading) {
     return (
       <SafeAreaView style={styles.loadingWrap}>
@@ -69,17 +124,61 @@ export function BookingsScreen() {
     );
   }
 
+  const renderHeader = () =>
+    bookings.length > 0 ? (
+      <View style={styles.filterHeader}>
+        <View style={styles.pillsRow}>
+          {(
+            [
+              { id: 'all', label: `All (${bookings.length})` },
+              {
+                id: 'confirmed',
+                label: `Active (${bookings.length - cancelledCount})`,
+              },
+              { id: 'cancelled', label: `Cancelled (${cancelledCount})` },
+            ] as const
+          ).map((item) => {
+            const active = filter === item.id;
+            return (
+              <Pressable
+                key={item.id}
+                onPress={() => setFilter(item.id)}
+                style={[styles.filterPill, active && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterText, active && styles.filterTextActive]}>
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {cancelledCount > 0 ? (
+          <Pressable style={styles.clearBtn} onPress={handleClearCancelled}>
+            <Ionicons name="trash-outline" size={14} color={COLORS.full} />
+            <Text style={styles.clearBtnText}>Clear Cancelled</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    ) : null;
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <FlatList
-        data={bookings}
+        data={visibleBookings}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
+        ListHeaderComponent={renderHeader}
         ListEmptyComponent={
           <EmptyState
-            icon="receipt-outline"
-            title="No bed bookings yet"
-            description="Open any shelter with available beds and tap 'Book a Bed Now' to reserve your spot and see your pass here."
+            icon="time-outline"
+            title={filter === 'all' ? 'No saved history yet' : 'No matching records'}
+            description={
+              filter === 'all'
+                ? "Open any shelter with available beds and tap 'Book a Free Bed Now' to save your reservation pass here."
+                : 'Try switching the filter above to see your other saved bookings.'
+            }
+            actionLabel={filter !== 'all' ? 'Show All' : undefined}
+            onAction={filter !== 'all' ? () => setFilter('all') : undefined}
           />
         }
         renderItem={({ item }) => {
@@ -166,6 +265,13 @@ export function BookingsScreen() {
                       {busyId === item.id ? '...' : 'Cancel'}
                     </Text>
                   </Pressable>
+                ) : item.status === 'cancelled' ? (
+                  <Pressable
+                    style={styles.cancelBtn}
+                    onPress={() => handleDeleteRecord(item)}
+                  >
+                    <Ionicons name="trash-outline" size={16} color={COLORS.full} />
+                  </Pressable>
                 ) : null}
               </View>
             </View>
@@ -191,6 +297,50 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     gap: SPACING.md,
     paddingBottom: SPACING.xxxl,
+  },
+  filterHeader: {
+    gap: SPACING.sm,
+    marginBottom: 2,
+  },
+  pillsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  filterPill: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm - 1,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  filterPillActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  filterText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  filterTextActive: {
+    color: COLORS.textInverse,
+  },
+  clearBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: SPACING.sm + 2,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.fullBg,
+  },
+  clearBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.full,
   },
   card: {
     backgroundColor: COLORS.surface,

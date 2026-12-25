@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS, SHADOWS, SPACING } from '../constants/theme';
+import { useAuth } from '../context/AuthContext';
 import { createBedBooking } from '../services/bookingService';
 import type { BedBooking, GuestGender, ShelterWithDistance } from '../types/shelter';
 import { callPhoneNumber, openGpsNavigation } from '../utils/geo';
@@ -32,6 +33,7 @@ export function BookingModal({
   onClose,
   onBooked,
 }: BookingModalProps) {
+  const { user } = useAuth();
   const [guestName, setGuestName] = useState('');
   const [age, setAge] = useState('');
   const [nativePlace, setNativePlace] = useState('');
@@ -40,6 +42,14 @@ export function BookingModal({
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState<BedBooking | null>(null);
+
+  useEffect(() => {
+    if (visible && user && !confirmation) {
+      setGuestName((prev) => prev || user.displayName || '');
+      setNativePlace((prev) => prev || user.nativePlace || '');
+      setPhone((prev) => prev || user.phone || '');
+    }
+  }, [visible, user, confirmation]);
 
   const resetAndClose = () => {
     setError(null);
@@ -193,7 +203,7 @@ export function BookingModal({
                 </Pressable>
 
                 <Pressable style={styles.doneBtn} onPress={resetAndClose}>
-                  <Text style={styles.doneBtnText}>Done — View in My Bookings</Text>
+                  <Text style={styles.doneBtnText}>Done — View in Saved History</Text>
                 </Pressable>
               </View>
             ) : (

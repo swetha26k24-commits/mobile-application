@@ -86,23 +86,30 @@ export interface EmergencyContact {
   isPrimary?: boolean;
 }
 
+export type AuthStackParamList = {
+  Login: undefined;
+  SignUp: undefined;
+};
+
 export type SheltersStackParamList = {
   ShelterList: undefined;
   ShelterDetail: { shelterId: string };
 };
 
-export type AdminStackParamList = {
-  AdminLogin: undefined;
+export type ProfileStackParamList = {
+  ProfileHome: undefined;
   AdminDashboard: undefined;
   AdminShelterForm: { shelterId?: string } | undefined;
 };
+
+export type AdminStackParamList = ProfileStackParamList;
 
 export type RootTabParamList = {
   SheltersTab: undefined;
   BookingsTab: undefined;
   MapTab: undefined;
   EmergencyTab: undefined;
-  AdminTab: undefined;
+  ProfileTab: undefined;
 };
 
 export type GuestGender = 'Male' | 'Female' | 'Transgender / Other';

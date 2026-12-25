@@ -203,3 +203,17 @@ export async function updateBookingStatus(
   await cacheBookingsLocally(next);
   notifyAll(next);
 }
+
+export async function deleteBookingFromHistory(bookingId: string): Promise<void> {
+  const current = await getCachedBookingsLocally();
+  const next = current.filter((b) => b.id !== bookingId);
+  await cacheBookingsLocally(next);
+  notifyAll(next);
+}
+
+export async function clearCancelledBookings(): Promise<void> {
+  const current = await getCachedBookingsLocally();
+  const next = current.filter((b) => b.status !== 'cancelled');
+  await cacheBookingsLocally(next);
+  notifyAll(next);
+}
