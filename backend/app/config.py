@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Shelter Finder REST API"
-    app_version: str = "2.0.0"
+    app_version: str = "2.1.0"
 
     supabase_url: str = ""
     supabase_anon_key: str = ""
